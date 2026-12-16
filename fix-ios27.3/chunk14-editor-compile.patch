@@ -1,0 +1,36 @@
+diff -ruN p14a/ShenWall/PasscodeThemeEditorCore.swift p14b/ShenWall/PasscodeThemeEditorCore.swift
+--- p14a/ShenWall/PasscodeThemeEditorCore.swift	2026-12-16 14:46:09.724101735 +0000
++++ p14b/ShenWall/PasscodeThemeEditorCore.swift	2026-12-16 14:46:09.735639714 +0000
+@@ -193,7 +193,7 @@
+         }
+ 
+         let archive = work.appendingPathComponent("\(safeName(cleanName)).passthm")
+-        let files = try fm.enumerator(at: assets, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])?.allObjects.compactMap { $0 as? URL } ?? []
++        let files = fm.enumerator(at: assets, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])?.allObjects.compactMap { $0 as? URL } ?? []
+         let rootPath = assets.standardizedFileURL.path + "/"
+         let entries = try files.filter { try $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true }.map { url -> (String, Data) in
+             let relative = String(url.standardizedFileURL.path.dropFirst(rootPath.count))
+diff -ruN p14a/ShenWall/PasscodeThemeEditorView.swift p14b/ShenWall/PasscodeThemeEditorView.swift
+--- p14a/ShenWall/PasscodeThemeEditorView.swift	2026-12-16 14:46:09.722337615 +0000
++++ p14b/ShenWall/PasscodeThemeEditorView.swift	2026-12-16 14:46:09.735091404 +0000
+@@ -172,7 +172,7 @@
+                                         dragStartOffset = (current.offsetX, current.offsetY)
+                                     }
+                                     guard let start = dragStartOffset else { return }
+-                                    let base = max(1, 280)
++                                    let base: CGFloat = 280
+                                     model.updateActiveLayer({ layer in
+                                         layer.offsetX = start.0 + value.translation.width / base
+                                         layer.offsetY = start.1 + value.translation.height / base
+diff -ruN p14a/ShenWall/PasscodeThemesCore.swift p14b/ShenWall/PasscodeThemesCore.swift
+--- p14a/ShenWall/PasscodeThemesCore.swift	2026-12-16 14:46:09.725781085 +0000
++++ p14b/ShenWall/PasscodeThemesCore.swift	2026-12-16 14:46:09.736140014 +0000
+@@ -621,7 +621,7 @@
+         }
+ 
+         let archive = work.appendingPathComponent("\(safeArchiveName(cleanName)).passthm")
+-        let files = try fm.enumerator(at: assets, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])?.allObjects.compactMap { $0 as? URL } ?? []
++        let files = fm.enumerator(at: assets, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])?.allObjects.compactMap { $0 as? URL } ?? []
+         let entries = try files.filter { try $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true }.map { url -> (String, Data) in
+             let rootPath = assets.standardizedFileURL.path + "/"
+             let relative = String(url.standardizedFileURL.path.dropFirst(rootPath.count))
