@@ -62,6 +62,7 @@ workflows:
           open("/tmp/chunk12.patch", "wb").write(raw)
           PYDECODE12
           patch -p1 --batch --forward < /tmp/chunk12.patch
+          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk13-editor-paths.patch"
           rm -f ShenWall/*.orig
       - name: Verify Xcode and project
         script: |
