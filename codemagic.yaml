@@ -68,9 +68,12 @@ workflows:
           import base64, gzip, os, sys
           root = sys.argv[1]
           data = open(os.path.join(root, "fix-ios27.3", "chunk15-passcode-log-circular.patch.b64"), "rb").read()
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
+          if data[:2] == b"\x1f\x8b":
+              raw = gzip.decompress(data)
+          else:
+              raw = base64.b64decode(data)
+              if raw[:2] == b"\x1f\x8b":
+                  raw = gzip.decompress(raw)
           open("/tmp/chunk15.patch", "wb").write(raw)
           PYDECODE15
           patch -p1 --batch --forward < /tmp/chunk15.patch
