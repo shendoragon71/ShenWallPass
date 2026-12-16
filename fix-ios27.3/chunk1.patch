@@ -1,0 +1,287 @@
+--- a/ShenWall/Hotd0gShim.h
++++ b/ShenWall/Hotd0gShim.h
+@@ -54,4 +54,8 @@
+ NSDictionary *hd_install_passthm(NSDictionary<NSString *, NSData *> *digitPNGs);
+ NSDictionary *hd_reset_passthm(void);
+ 
++// Logging from Swift into the app log, and a cached inode sweep.
++void hd_log_line(NSString *line);
++NSArray *hd_inode_sweep_paths(unsigned long long maxInodes, double seconds);
++
+ #endif /* Hotd0gShim_h */
+\ No newline at end of file
+--- a/ShenWall/Hotd0gShim.m
++++ b/ShenWall/Hotd0gShim.m
+@@ -73,6 +73,7 @@
+ static void (^gLog)(NSString *) = nil;
+ static id gConn = nil;
+ static id<HDVoiceShortcuts> gProxy = nil;
++static volatile BOOL gConnectionDown = NO;
+ 
+ void hd_set_logger(void (^log)(NSString *line)) { gLog = [log copy]; }
+ 
+@@ -86,6 +87,10 @@
+     if (gLog) gLog(line);
+ }
+ 
++void hd_log_line(NSString *line) {
++    if (line.length) L(@"%@", line);
++}
++
+ static NSString *NormalizedPrivatePath(NSString *path) {
+     return [path hasPrefix:@"/var/"] ? [@"/private" stringByAppendingString:path] : (path ?: @"");
+ }
+@@ -296,71 +301,203 @@
+     }
+ }
+ 
+-static NSLock *ConnectLock(void) {
+-    static NSLock *l;
++static NSRecursiveLock *ConnectLock(void) {
++    static NSRecursiveLock *l;
+     static dispatch_once_t once;
+-    dispatch_once(&once, ^{ l = [NSLock new]; });
++    dispatch_once(&once, ^{ l = [NSRecursiveLock new]; });
+     return l;
+ }
+ 
++/// Wait for a reply, but stop quickly when the XPC connection dies instead of
++/// blocking the full timeout after an INTERRUPTED/4097 error.
++static BOOL HDWaitSemaphore(dispatch_semaphore_t sem, NSTimeInterval timeout) {
++    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:timeout];
++    for (;;) {
++        if (gConnectionDown) return NO;
++        NSTimeInterval remaining = [deadline timeIntervalSinceNow];
++        if (remaining <= 0) return NO;
++        NSTimeInterval slice = remaining < 0.1 ? remaining : 0.1;
++        if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(slice * NSEC_PER_SEC))) == 0) return YES;
++    }
++}
++
++/// What the Siri Shortcuts service sees as our bundle ID, from the signature.
++static NSString *HDSigningIdentity(void) {
++    void *security = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_NOW | RTLD_LOCAL);
++    typedef CFTypeRef (*CreateTask)(CFAllocatorRef);
++    typedef CFTypeRef (*CopyEntitlement)(CFTypeRef, CFStringRef, CFErrorRef *);
++    typedef CFStringRef (*CopySigning)(CFTypeRef, CFErrorRef *);
++    CreateTask createTask = (CreateTask)dlsym(security ?: RTLD_DEFAULT, "SecTaskCreateFromSelf");
++    CopyEntitlement copyEntitlement = (CopyEntitlement)dlsym(security ?: RTLD_DEFAULT, "SecTaskCopyValueForEntitlement");
++    CopySigning copySigning = (CopySigning)dlsym(security ?: RTLD_DEFAULT, "SecTaskCopySigningIdentifier");
++    if (!createTask) return nil;
++    CFTypeRef task = createTask(kCFAllocatorDefault);
++    if (!task) return nil;
++    NSString *appID = nil, *signing = nil;
++    CFTypeRef value = copyEntitlement ? copyEntitlement(task, CFSTR("application-identifier"), NULL) : NULL;
++    if (value && CFGetTypeID(value) == CFStringGetTypeID()) appID = CFBridgingRelease(value);
++    else if (value) CFRelease(value);
++    if (copySigning) {
++        CFStringRef identifier = copySigning(task, NULL);
++        if (identifier) signing = CFBridgingRelease(identifier);
++    }
++    CFRelease(task);
++    NSString *seen = nil;
++    if (appID.length) {
++        NSRange dot = [appID rangeOfString:@"."];
++        seen = dot.location != NSNotFound ? [appID substringFromIndex:dot.location + 1] : appID;
++    } else if (signing.length) {
++        seen = signing;
++    }
++    NSString *installed = NSBundle.mainBundle.bundleIdentifier ?: @"";
++    return [NSString stringWithFormat:@"service sees \"%@\" (from %@), installed as \"%@\"",
++            seen ?: @"(nothing)",
++            appID.length ? [NSString stringWithFormat:@"application-identifier %@", appID]
++                         : signing.length ? @"the signing identifier" : @"neither application-identifier nor signing identifier",
++            installed];
++}
++
++/// One fresh NSXPCConnection plus a control call that proves the daemon replies.
++/// The caller gets the live proxy only on success; a refused connection is closed.
++static BOOL HDProbeConnection(BOOL useLocalProtocol, NSDictionary **outResult, NSError **outError) {
++    Class connCls = NSClassFromString(@"NSXPCConnection");
++    if (!connCls) {
++        if (outError) *outError = [NSError errorWithDomain:NSCocoaErrorDomain code:4097 userInfo:@{ NSLocalizedDescriptionKey: @"NSXPCConnection absent" }];
++        return NO;
++    }
++    Protocol *real = useLocalProtocol ? nil : NSProtocolFromString(@"VCVoiceShortcutManagerXPCInterface");
++    id conn = [[connCls alloc] performSelector:NSSelectorFromString(@"initWithMachServiceName:options:")
++                                    withObject:@"com.apple.siri.VoiceShortcuts.xpc"
++                                    withObject:nil];
++    if (!conn) {
++        if (outError) *outError = [NSError errorWithDomain:NSCocoaErrorDomain code:4097 userInfo:@{ NSLocalizedDescriptionKey: @"could not create NSXPCConnection" }];
++        return NO;
++    }
++    NSXPCInterface *iface = real
++        ? [NSXPCInterface interfaceWithProtocol:real]
++        : [NSXPCInterface interfaceWithProtocol:@protocol(HDVoiceShortcuts)];
++    L(real ? @"interface built from REAL VCVoiceShortcutManagerXPCInterface"
++           : @"WARNING: real protocol absent, using local declaration");
++    [conn setRemoteObjectInterface:iface];
++    const void *identity = (__bridge const void *)conn;
++    [conn setInterruptionHandler:^{
++        gConnectionDown = YES;
++        L(@"!! INTERRUPTED");
++    }];
++    [conn setInvalidationHandler:^{
++        NSRecursiveLock *lock = ConnectLock();
++        [lock lock];
++        if ((__bridge const void *)gConn == identity) {
++            gProxy = nil;
++            gConn = nil;
++            gConnectionDown = YES;
++        }
++        [lock unlock];
++        L(@"!! INVALIDATED");
++    }];
++    [conn resume];
++    L(@"xpc_connect com.apple.siri.VoiceShortcuts.xpc -> resumed");
++
++    __block NSError *proxyError = nil;
++    __block NSError *completionError = nil;
++    __block NSNumber *count = nil;
++    dispatch_semaphore_t sem = dispatch_semaphore_create(0);
++    id<HDVoiceShortcuts> proxy = [conn remoteObjectProxyWithErrorHandler:^(NSError *e) {
++        if (!proxyError) proxyError = e;
++        gConnectionDown = YES;
++        L(@"VoiceShortcuts control proxy error: %@ %ld %@", e.domain, (long)e.code, e.localizedDescription);
++        dispatch_semaphore_signal(sem);
++    }];
++    [proxy getVoiceShortcutsWithCompletion:^(NSArray *shortcuts, NSError *error) {
++        if (shortcuts) count = @(shortcuts.count);
++        if (error) completionError = error;
++        dispatch_semaphore_signal(sem);
++    }];
++    BOOL replied = HDWaitSemaphore(sem, 4);
++    NSError *failure = proxyError ?: completionError;
++    NSString *detail = nil;
++    if (failure) {
++        detail = [NSString stringWithFormat:@"%@ %ld %@", failure.domain, (long)failure.code, failure.localizedDescription ?: @""];
++    } else if (!replied) {
++        detail = @"getVoiceShortcuts -> NO REPLY within 4s";
++        failure = [NSError errorWithDomain:NSCocoaErrorDomain code:4097 userInfo:@{ NSLocalizedDescriptionKey: detail }];
++    }
++    if (failure || detail.length) {
++        L(@"CONTROL getVoiceShortcuts failed: %@", detail);
++        if (outError) *outError = failure ?: [NSError errorWithDomain:NSCocoaErrorDomain code:4097 userInfo:@{ NSLocalizedDescriptionKey: detail }];
++        [conn invalidate];
++        return NO;
++    }
++    L(@"CONTROL getVoiceShortcuts -> count=%@", count);
++    gConn = conn;
++    gProxy = proxy;
++    gConnectionDown = NO;
++    if (outResult) *outResult = @{ @"ok": @YES, @"protocolReal": @(real != nil),
++                                    @"control": [NSString stringWithFormat:@"%@ shortcuts", count],
++                                    @"shortcutCount": count };
++    return YES;
++}
++
+ NSDictionary *hd_connect(void) {
+     setvbuf(stdout, NULL, _IONBF, 0);
+-    NSLock *lock = ConnectLock();
++    NSRecursiveLock *lock = ConnectLock();
+     [lock lock];
+-    Protocol *real = NSProtocolFromString(@"VCVoiceShortcutManagerXPCInterface");
+-    if (!gProxy || !gConn) {
+-        LoadFrameworks();
+-        real = NSProtocolFromString(@"VCVoiceShortcutManagerXPCInterface");
+-        Class connCls = NSClassFromString(@"NSXPCConnection");
+-        if (!connCls) { [lock unlock]; return @{ @"ok": @NO, @"error": @"NSXPCConnection absent" }; }
+-        gConn = [[connCls alloc] performSelector:NSSelectorFromString(@"initWithMachServiceName:options:")
+-                                      withObject:@"com.apple.siri.VoiceShortcuts.xpc"
+-                                      withObject:nil];
+-        if (!gConn) { [lock unlock]; return @{ @"ok": @NO, @"error": @"could not create NSXPCConnection" }; }
+-        NSXPCInterface *iface = real
+-            ? [NSXPCInterface interfaceWithProtocol:real]
+-            : [NSXPCInterface interfaceWithProtocol:@protocol(HDVoiceShortcuts)];
+-        L(real ? @"interface built from REAL VCVoiceShortcutManagerXPCInterface"
+-               : @"WARNING: real protocol absent, using local declaration");
+-        [gConn setRemoteObjectInterface:iface];
+-        [gConn setInterruptionHandler:^{ L(@"!! INTERRUPTED"); }];
+-        [gConn setInvalidationHandler:^{ L(@"!! INVALIDATED"); }];
+-        [gConn resume];
+-        L(@"xpc_connect com.apple.siri.VoiceShortcuts.xpc -> resumed");
+-        gProxy = [gConn remoteObjectProxyWithErrorHandler:^(NSError *e) {
+-            L(@"proxy error: %@ %ld %@", e.domain, (long)e.code, e.localizedDescription);
+-        }];
+-    } else {
++    if (gProxy && gConn && !gConnectionDown) {
++        [lock unlock];
+         L(@"hd_connect: reusing the live connection");
++        return @{ @"ok": @YES, @"protocolReal": @(NSProtocolFromString(@"VCVoiceShortcutManagerXPCInterface") != nil),
++                  @"control": @"reused", @"shortcutCount": @(-1) };
+     }
+-
+-    HDXPCProbe *probe = [HDXPCProbe new];
+-    id<HDVoiceShortcuts> controlProxy = [gConn remoteObjectProxyWithErrorHandler:^(NSError *error) {
+-        L(@"VoiceShortcuts control proxy error: %@ %ld %@", error.domain, (long)error.code, error.localizedDescription);
+-        [probe completeWithCount:nil error:error];
+-    }];
+-    [controlProxy getVoiceShortcutsWithCompletion:^(NSArray *shortcuts, NSError *error) {
+-        [probe completeWithCount:shortcuts ? @(shortcuts.count) : nil error:error];
+-    }];
+-    NSDictionary *result = [probe waitForSeconds:8];
+-    if (![result[@"ok"] boolValue]) {
+-        NSString *detail = result[@"error"] ?: @"VoiceShortcuts control failed";
+-        L(@"CONTROL getVoiceShortcuts warning (keeping XPC proxy alive): %@", detail);
++    gConn = nil;
++    gProxy = nil;
++    gConnectionDown = NO;
++    LoadFrameworks();
++
++    BOOL realProtocol = NSProtocolFromString(@"VCVoiceShortcutManagerXPCInterface") != nil;
++    NSDictionary *result = nil;
++    NSError *lastError = nil;
++    BOOL ok = HDProbeConnection(NO, &result, &lastError);
++    if (!ok) {
++        BOOL interrupted = [lastError.domain isEqualToString:NSCocoaErrorDomain] && lastError.code == 4097;
++        // A cold siriactionsd can cut the first connection; a fresh connection often answers.
++        usleep(interrupted ? 150000 : 300000);
++        gConnectionDown = NO;
++        ok = HDProbeConnection(NO, &result, &lastError);
++        if (!ok && realProtocol) {
++            gConnectionDown = NO;
++            ok = HDProbeConnection(YES, &result, &lastError);
++        }
++    }
++    if (!ok) {
++        NSString *domain = lastError.domain ?: @"";
++        NSInteger code = lastError.code;
++        NSString *message = lastError.localizedDescription ?: @"VoiceShortcuts XPC failed";
++        NSString *identity = HDSigningIdentity();
++        L(@"VoiceShortcuts XPC unavailable: %@ %ld %@", domain, (long)code, message);
++        L(@"hotd0g identity: %@", identity ?: @"unknown");
++        if (code == 4097) {
++            L(@"hotd0g hint: 4097 means the Siri Shortcuts service refused this app or is not running. Make sure the Shortcuts app is installed, restart the device, and sign the app so its application-identifier matches the bundle ID.");
++        }
++        gConn = nil;
++        gProxy = nil;
++        gConnectionDown = YES;
+         [lock unlock];
+-        return @{ @"ok": @YES, @"protocolReal": @(real != nil),
+-                  @"control": detail,
+-                  @"shortcutCount": @0 };
++        return @{ @"ok": @NO, @"protocolReal": @(newProtocol),
++                  @"domain": domain, @"code": @(code),
++                  @"error": message, @"identity": identity ?: @"" };
+     }
+-    NSNumber *count = result[@"count"];
+-    L(@"CONTROL getVoiceShortcuts -> count=%@", count);
+     [lock unlock];
+-    return @{ @"ok": @YES, @"protocolReal": @(real != nil),
+-              @"control": [NSString stringWithFormat:@"%@ shortcuts", count],
+-              @"shortcutCount": count };
++    return result ?: @{ @"ok": @YES };
++}
++
++static NSDictionary *HDEnsureConnected(void) {
++    if (gProxy && gConn && !gConnectionDown) return @{ @"ok": @YES };
++    NSDictionary *c = hd_connect();
++    return c[@"ok"] ? c : @{ @"ok": @NO, @"error": c[@"error"] ?: @"connect failed" };
+ }
+ 
+ NSDictionary *hd_grant(NSString *path) {
+-    if (!gProxy) {
++    if (!gProxy || gConnectionDown) {
+         NSDictionary *c = hd_connect();
+         if (![c[@"ok"] boolValue])
+             return @{ @"ok": @NO, @"stage": @"connect", @"tokenClass": @"none",
