@@ -1,5 +1,5 @@
 --- a/ShenWall/PasscodeThemeInstaller.swift	2026-12-14 22:03:11.000000000 +0000
-+++ b/ShenWall/PasscodeThemeInstaller.swift	2026-12-16 10:15:28.888491107 +0000
++++ b/ShenWall/PasscodeThemeInstaller.swift	2026-12-16 10:28:18.717745062 +0000
 @@ -221,9 +221,13 @@
                      guard let entry = entries.first(where: { $0.target == file.target && $0.filename == file.filename }) else {
                          throw PasscodeThemeInstallerError.invalidBackup
@@ -36,7 +36,7 @@
  
 +            if entry.originalDigest == nil {
 +                // The theme created this file; restore removes it.
-+                if try fileKind(at: url) == .regular {
++                if case .regular = try fileKind(at: url) {
 +                    try FileManager.default.removeItem(at: url)
 +                } else if try currentDigest(at: url) != nil {
 +                    throw PasscodeThemeInstallerError.fileConflict(entry.target + "/" + entry.filename)
