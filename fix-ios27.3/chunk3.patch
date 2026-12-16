@@ -1,0 +1,62 @@
+--- a/ShenWall/Hotd0gWallpaperEngine.swift
++++ b/ShenWall/Hotd0gWallpaperEngine.swift
+@@ -170,7 +197,8 @@
+         return nil
+     }
+ 
+-    private static func findWritableStore() -> URL? {
++    private static func findWritableStore(connected: Bool) -> URL? {
++        guard connected else { return nil }
+         let appsRoot = "/private/var/mobile/Containers/Data/Application"
+         let rootGrant = asDict(hd_photos_grant(appsRoot))
+         var paths: [String] = []
+--- a/ShenWall/de.lproj/Localizable.strings
++++ b/ShenWall/de.lproj/Localizable.strings
+@@ -117,6 +117,7 @@
+ "engine_probe_needed" = "Not checked. Connect to test the service and store access.";
+ "engine_probe_failed" = "Engine initialization failed: %@";
+ "engine_probe_store" = "System access required: no writable PosterBoard store found.";
++"engine_class7_patched" = "Class-7-Zugriff ist in iOS 27.3 und neuer gepatcht. Wählen Sie die Legacy-Route hotd0g.";
+ "engine_probe_ready" = "Store access detected. Installation and activation are not guaranteed.";
+ 
+ "engine_xpc_unavailable" = "VoiceShortcuts ist nicht verfügbar (%@). Die Ursache ist unbekannt; möglicherweise gelten iOS- oder Signatureinschränkungen.";
+--- a/ShenWall/en.lproj/Localizable.strings
++++ b/ShenWall/en.lproj/Localizable.strings
+@@ -118,6 +118,7 @@
+ "engine_probe_needed" = "Not checked. Connect to test the service and store access.";
+ "engine_probe_failed" = "Engine initialization failed: %@";
+ "engine_probe_store" = "System access required: no writable PosterBoard store found.";
++"engine_class7_patched" = "Class-7 access is patched in iOS 27.3 and newer. Select the legacy hotd0g route.";
+ "engine_probe_ready" = "Store access detected. Installation and activation are not guaranteed.";
+ 
+ "engine_xpc_unavailable" = "VoiceShortcuts is unavailable (%@). The reason is unknown; iOS or signing restrictions may be involved.";
+--- a/ShenWall/es.lproj/Localizable.strings
++++ b/ShenWall/es.lproj/Localizable.strings
+@@ -117,6 +117,7 @@
+ "engine_probe_needed" = "Not checked. Connect to test the service and store access.";
+ "engine_probe_failed" = "Engine initialization failed: %@";
+ "engine_probe_store" = "System access required: no writable PosterBoard store found.";
++"engine_class7_patched" = "El acceso Class-7 está parcheado en iOS 27.3 y versiones posteriores. Seleccione la ruta legacy de hotd0g.";
+ "engine_probe_ready" = "Store access detected. Installation and activation are not guaranteed.";
+ 
+ "engine_xpc_unavailable" = "VoiceShortcuts no está disponible (%@). Se desconoce la causa; pueden influir restricciones de iOS o de firma.";
+--- a/ShenWall/ru.lproj/Localizable.strings
++++ b/ShenWall/ru.lproj/Localizable.strings
+@@ -118,6 +118,7 @@
+ "engine_probe_needed" = "Не проверен. Подключите движок для проверки службы и доступа к хранилищу.";
+ "engine_probe_failed" = "Ошибка инициализации движка: %@";
+ "engine_probe_store" = "Требуется системный доступ: доступное для записи хранилище PosterBoard не найдено.";
++"engine_class7_patched" = "Доступ Class-7 закрыт патчем в iOS 27.3 и новее. Выберите legacy-маршрут hotd0g.";
+ "engine_probe_ready" = "Доступ к хранилищу обнаружен. Установка и активация не гарантируются.";
+ 
+ "engine_xpc_unavailable" = "VoiceShortcuts недоступен (%@). Причина неизвестна; возможно, влияют ограничения iOS или подписи.";
+--- a/ShenWall/zh-Hans.lproj/Localizable.strings
++++ b/ShenWall/zh-Hans.lproj/Localizable.strings
+@@ -117,6 +117,7 @@
+ "engine_probe_needed" = "Not checked. Connect to test the service and store access.";
+ "engine_probe_failed" = "Engine initialization failed: %@";
+ "engine_probe_store" = "System access required: no writable PosterBoard store found.";
++"engine_class7_patched" = "iOS 27.3 及更高版本已修补 Class-7 访问。请选择旧版 hotd0g 路线。";
+ "engine_probe_ready" = "Store access detected. Installation and activation are not guaranteed.";
+ 
+ "engine_xpc_unavailable" = "VoiceShortcuts 不可用（%@）。原因未知，可能与 iOS 或签名限制有关。";
