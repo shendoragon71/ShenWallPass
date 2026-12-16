@@ -41,6 +41,14 @@ workflows:
           cat "$CM_BUILD_DIR/fix-ios27.3/chunk10-wallpaper-editor.patch.b64."* > "$CM_BUILD_DIR/chunk10.patch.gz"
           gzip -dc "$CM_BUILD_DIR/chunk10.patch.gz" > /tmp/chunk10.patch
           patch -p1 --batch --forward < /tmp/chunk10.patch
+          python3 - "$CM_BUILD_DIR" <<'PYDECODE'
+          import base64, glob, os, sys
+          root = sys.argv[1]
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk11-passcode-editor.patch.b64.*")))
+          data = b"".join(open(path, "rb").read() for path in parts)
+          open("/tmp/chunk11.patch", "wb").write(base64.b64decode(data))
+          PYDECODE
+          patch -p1 --batch --forward < /tmp/chunk11.patch
           rm -f ShenWall/*.orig
       - name: Verify Xcode and project
         script: |
