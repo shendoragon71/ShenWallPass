@@ -64,6 +64,16 @@ workflows:
           patch -p1 --batch --forward < /tmp/chunk12.patch
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk13-editor-paths.patch"
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk14-editor-compile.patch"
+          python3 - "$CM_BUILD_DIR" <<'PYDECODE15'
+          import base64, gzip, os, sys
+          root = sys.argv[1]
+          data = open(os.path.join(root, "fix-ios27.3", "chunk15-passcode-log-circular.patch.b64"), "rb").read()
+          raw = base64.b64decode(data)
+          if raw[:2] == b"\x1f\x8b":
+              raw = gzip.decompress(raw)
+          open("/tmp/chunk15.patch", "wb").write(raw)
+          PYDECODE15
+          patch -p1 --batch --forward < /tmp/chunk15.patch
           rm -f ShenWall/*.orig
       - name: Verify Xcode and project
         script: |
