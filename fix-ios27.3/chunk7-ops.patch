@@ -1,0 +1,34 @@
+diff --git a/ShenWall/PasscodeThemeSystemOperations.swift b/ShenWall/PasscodeThemeSystemOperations.swift
+--- a/ShenWall/PasscodeThemeSystemOperations.swift
++++ b/ShenWall/PasscodeThemeSystemOperations.swift
+@@ -70,3 +70,30 @@
+         }
+     }
+ }
++
++@MainActor
++extension PasscodeThemeLibrary {
++    func resetSystemCache() {
++        guard !isSystemOperationInProgress, !isImporting else { return }
++        isSystemOperationInProgress = true
++        statusMessage = nil
++        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
++            let result = hd_reset_passthm() as? [String: Any] ?? [:]
++            let ok = (result["ok"] as? NSNumber)?.boolValue == true
++            let removed = (result["removed"] as? NSNumber)?.intValue ?? 0
++            let detail = result["error"] as? String ?? ""
++            DispatchQueue.main.async {
++                guard let self else { return }
++                self.isSystemOperationInProgress = false
++                self.hasSystemBackup = PasscodeThemeSystemInstaller.hasPendingRestore(backupRoot: PasscodeThemeSystemInstaller.defaultBackupRoot)
++                if ok {
++                    self.statusMessage = "Кэш код-пароля сброшен: удалено файлов \(removed). Выполните Respring."
++                } else if !detail.isEmpty {
++                    self.statusMessage = "Сброс не удался: \(detail)"
++                } else {
++                    self.statusMessage = "Файлы кэша код-пароля уже стандартные или не найдены."
++                }
++            }
++        }
++    }
++}
