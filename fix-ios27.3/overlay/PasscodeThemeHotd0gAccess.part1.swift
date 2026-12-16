@@ -25,7 +25,7 @@ struct Hotd0gPasscodeThemeAccess: PasscodeThemeSystemAccess {
         let parentCaches = standardized.deletingLastPathComponent()
 
         guard Self.allowedTargets.contains(targetName),
-              parentCaches.path == Self.cachesPath else {
+              parentCaches.path == URL(fileURLWithPath: Self.cachesPath, isDirectory: true).standardizedFileURL.path else {
             throw PasscodeThemeInstallerError.unexpectedTarget
         }
 
