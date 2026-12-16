@@ -79,6 +79,7 @@ workflows:
           patch -p1 --batch --forward < /tmp/chunk15.patch
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk16-editor-log-order.patch"
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk17-install-digits.patch"
+          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk18-device-lang.patch"
           rm -f ShenWall/*.orig
       - name: Verify Xcode and project
         script: |
