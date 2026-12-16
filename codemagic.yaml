@@ -33,6 +33,9 @@ workflows:
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk7-core.patch"
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk7-ops.patch"
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk7-view.patch"
+          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk8a-posterboard-search.patch"
+          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk8b-kamui-classes.patch"
+          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk8c-themes.patch"
           rm -f ShenWall/*.orig
       - name: Verify Xcode and project
         script: |

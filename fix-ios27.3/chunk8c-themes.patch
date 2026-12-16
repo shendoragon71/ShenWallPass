@@ -1,0 +1,154 @@
+--- a/ShenWall/PasscodeThemesCore.swift
++++ b/ShenWall/PasscodeThemesCore.swift
+@@ -96,7 +96,9 @@
+             let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+             guard values?.isRegularFile == true else { continue }
+             let relative = try relativePath(of: url, under: extractedRoot)
+-            let target = relative.split(separator: "/").first(where: { isCacheDirectory(String($0)) }).map { String($0) }
++            let components = relative.split(separator: "/").map(String.init)
++            if components.contains("__MACOSX") || url.lastPathComponent.hasPrefix("._") { continue }
++            let target = components.first(where: { isCacheDirectory($0) })
+             if target != nil { archiveHasTelephonyFolders = true }
+             guard url.pathExtension.lowercased() == "png" else { continue }
+             files.append((url, relative, target))
+@@ -536,13 +538,20 @@
+ 
+ // MARK: - Theme creator
+ 
++enum PasscodeThemeCreatorMode: String, CaseIterable, Identifiable {
++    case grid
++    case whole
++
++    var id: String { rawValue }
++}
++
+ enum PasscodeThemeCreator {
+     struct CreatorError: LocalizedError {
+         let message: String
+         var errorDescription: String? { message }
+     }
+ 
+-    static func create(name: String, image: UIImage, language: String, libraryRoot: URL) throws -> PasscodeThemeRecord {
++    static func create(name: String, image: UIImage, language: String, mode: PasscodeThemeCreatorMode = .grid, libraryRoot: URL) throws -> PasscodeThemeRecord {
+         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+         guard !cleanName.isEmpty else { throw CreatorError(message: "Введите название темы.") }
+         guard let cgImage = image.cgImage else { throw CreatorError(message: "Не удалось прочитать изображение.") }
+@@ -556,26 +565,52 @@
+         try fm.createDirectory(at: targetDir, withIntermediateDirectories: true)
+         defer { try? fm.removeItem(at: work) }
+ 
+-        let cols = 3, rows = 4
+-        let cellW = cgImage.width / cols
+-        let cellH = cgImage.height / rows
+-        guard cellW > 0, cellH > 0 else { throw CreatorError(message: "Слишком маленькое изображение.") }
+-        let layout: [[String?]] = [["1","2","3"],["4","5","6"],["7","8","9"],[nil,"0",nil]]
+-
+-        for (row, rowDigits) in layout.enumerated() {
+-            for (col, digit) in rowDigits.enumerated() {
+-                guard let digit else { continue }
+-                let rect = CGRect(x: col * cellW, y: row * cellH, width: cellW, height: cellH)
+-                guard let cropped = cgImage.cropping(to: rect) else { continue }
+-                let tile = UIImage(cgImage: cropped)
+-                for appearance in ["white", "black"] {
+-                    for bold in [false, true] {
+-                        let suffix = bold ? "---\(appearance)-bold.png" : "---\(appearance).png"
+-                        let filename = "\(languageCode)-\(digit)\(suffix)"
+-                        let url = targetDir.appendingPathComponent(filename)
+-                        guard let png = tile.pngData() else { throw CreatorError(message: "Ошибка PNG для клавиши \(digit).") }
+-                        try png.write(to: url, options: .atomic)
+-                    }
++        func writeVariants(digit: String, png: Data) throws {
++            for appearance in ["white", "black"] {
++                for bold in [false, true] {
++                    let suffix = bold ? "---\(appearance)-bold.png" : "---\(appearance).png"
++                    let filename = "\(languageCode)-\(digit)\(suffix)"
++                    let url = targetDir.appendingPathComponent(filename)
++                    try png.write(to: url, options: .atomic)
++                }
++            }
++        }
++
++        if mode == .whole {
++            // Keep one whole picture, aspect-fit inside a square key canvas.
++            let side = min(max(cgImage.width, cgImage.height), 1024)
++            guard side > 0 else { throw CreatorError(message: "Слишком маленькое изображение.") }
++            let format = UIGraphicsImageRendererFormat.default()
++            format.scale = 1
++            format.opaque = false
++            let size = CGSize(width: side, height: side)
++            let scale = min(CGFloat(side) / CGFloat(cgImage.width), CGFloat(side) / CGFloat(cgImage.height))
++            let drawSize = CGSize(width: CGFloat(cgImage.width) * scale, height: CGFloat(cgImage.height) * scale)
++            let rect = CGRect(x: (CGFloat(side) - drawSize.width) / 2, y: (CGFloat(side) - drawSize.height) / 2,
++                              width: drawSize.width, height: drawSize.height)
++            let subject = UIImage(cgImage: cgImage)
++            let tile = UIGraphicsImageRenderer(size: size, format: format).image { _ in
++                subject.draw(in: rect)
++            }
++            guard let png = tile.pngData() else { throw CreatorError(message: "Ошибка PNG для целого изображения.") }
++            for digit in 0...9 {
++                try writeVariants(digit: String(digit), png: png)
++            }
++        } else {
++            let cols = 3, rows = 4
++            let cellW = cgImage.width / cols
++            let cellH = cgImage.height / rows
++            guard cellW > 0, cellH > 0 else { throw CreatorError(message: "Слишком маленькое изображение.") }
++            let layout: [[String?]] = [["1","2","3"],["4","5","6"],["7","8","9"],[nil,"0",nil]]
++
++            for (row, rowDigits) in layout.enumerated() {
++                for (col, digit) in rowDigits.enumerated() {
++                    guard let digit else { continue }
++                    let rect = CGRect(x: col * cellW, y: row * cellH, width: cellW, height: cellH)
++                    guard let cropped = cgImage.cropping(to: rect) else { continue }
++                    let tile = UIImage(cgImage: cropped)
++                    guard let png = tile.pngData() else { throw CreatorError(message: "Ошибка PNG для клавиши \(digit).") }
++                    try writeVariants(digit: digit, png: png)
+                 }
+             }
+         }
+--- a/ShenWall/PasscodeThemesView.swift
++++ b/ShenWall/PasscodeThemesView.swift
+@@ -603,6 +603,7 @@
+     let accent: Color
+     @State private var name = ""
+     @State private var language = "en"
++    @State private var mode: PasscodeThemeCreatorMode = .grid
+     @State private var image: UIImage?
+     @State private var showPicker = false
+     @State private var isCreating = false
+@@ -614,7 +615,9 @@
+         NavigationView {
+             ScrollView {
+                 VStack(alignment: .leading, spacing: 16) {
+-                    Text("Выберите картинку с клавиатурой 3×4. Она будет разделена на 12 клавиш и сохранена как тема.")
++                    Text(mode == .whole
++                         ? "Картинка останется целой: она не будет делиться на клавиши и попадёт на каждую клавишу без обрезки."
++                         : "Выберите картинку с клавиатурой 3×4. Она будет разделена на 12 клавиш и сохранена как тема.")
+                         .font(.system(size: 12, weight: .medium, design: .rounded))
+                         .foregroundStyle(.secondary)
+                     Button {
+@@ -641,6 +644,11 @@
+                         .font(.system(size: 13, design: .rounded))
+                         .padding(11)
+                         .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
++                    Picker("Режим", selection: $mode) {
++                        Text("Разбить 3×4").tag(PasscodeThemeCreatorMode.grid)
++                        Text("Целое изображение").tag(PasscodeThemeCreatorMode.whole)
++                    }
++                    .pickerStyle(.segmented)
+                     Picker("Язык клавиш", selection: $language) {
+                         ForEach(languages, id: \.self) { Text($0).tag($0) }
+                     }
+@@ -656,10 +664,11 @@
+                         message = nil
+                         let themeName = name
+                         let languageCode = language
++                        let creatorMode = mode
+                         let libraryRoot = library.root
+                         DispatchQueue.global(qos: .userInitiated).async {
+                             do {
+-                                let record = try PasscodeThemeCreator.create(name: themeName, image: image, language: languageCode, libraryRoot: libraryRoot)
++                                let record = try PasscodeThemeCreator.create(name: themeName, image: image, language: languageCode, mode: creatorMode, libraryRoot: libraryRoot)
+                                 DispatchQueue.main.async {
+                                     isCreating = false
+                                     library.acceptCreatedTheme(record)

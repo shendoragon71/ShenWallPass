@@ -1,0 +1,138 @@
+--- a/ShenWall/Hotd0gWallpaperEngine.swift
++++ b/ShenWall/Hotd0gWallpaperEngine.swift
+@@ -165,20 +165,29 @@
+ 
+     // MARK: - PosterBoard Discovery & Installation
+ 
+-    private static func findPosterBoardContainer(in appsRoot: String) -> String? {
++    private static let storeRelativePath = "Library/Application Support/PRBPosterExtensionDataStore"
++
++    private static func grantReadAccess(to path: String) {
++        if asDict(hd_status(path)).bool("readable") { return }
++        _ = hd_grant(path)
++        if asDict(hd_status(path)).bool("readable") { return }
++        _ = hd_photos_grant(path)
++        if asDict(hd_status(path)).bool("readable") { return }
++        _ = hd_fid_grant(path)
++    }
++
++    private static func findPosterBoardContainer(in root: String) -> String? {
+         let fm = FileManager.default
+-        guard let uuids = try? fm.contentsOfDirectory(atPath: appsRoot) else { return nil }
++        grantReadAccess(to: root)
++        guard let uuids = try? fm.contentsOfDirectory(atPath: root) else { return nil }
+ 
+         for uuid in uuids {
+-            let containerPath = (appsRoot as NSString).appendingPathComponent(uuid)
+-
+-            // Проверка 1: наличие характерной папки хранилища обоев PosterBoard
+-            let storePath = (containerPath as NSString).appendingPathComponent("Library/Application Support/PRBPosterExtensionDataStore")
++            let containerPath = (root as NSString).appendingPathComponent(uuid)
++            let storePath = (containerPath as NSString).appendingPathComponent(storeRelativePath)
+             if fm.fileExists(atPath: storePath) {
+                 return containerPath
+             }
+ 
+-            // Проверка 2: метаданные контейнера (MCMIdentifier == com.apple.PosterBoard)
+             let metaPath = (containerPath as NSString).appendingPathComponent(".com.apple.mobile_container_manager.metadata.plist")
+             if let dict = NSDictionary(contentsOfFile: metaPath),
+                let identifier = dict["MCMMetadataIdentifier"] as? String,
+@@ -189,22 +198,86 @@
+         return nil
+     }
+ 
++    private static func writableStore(at path: String) -> URL? {
++        func ready() -> URL? {
++            let status = asDict(hd_status(path))
++            guard status.bool("exists"), status.bool("isDir"), status.bool("writable") else { return nil }
++            return URL(fileURLWithPath: path, isDirectory: true)
++        }
++        if let url = ready() { return url }
++        _ = hd_grant(path)
++        if let url = ready() { return url }
++        _ = hd_photos_grant(path)
++        if let url = ready() { return url }
++        _ = hd_fid_grant(path)
++        if let url = ready() { return url }
++        return nil
++    }
++
+     private static func findWritableStore(connected: Bool) -> URL? {
+         guard connected else { return nil }
++        var candidates: [String] = []
++        var seen = Set<String>()
++        func add(_ path: String) {
++            let clean = (path as NSString).standardizingPath
++            guard !clean.isEmpty, seen.insert(clean).inserted else { return }
++            candidates.append(clean)
++        }
++        func addStore(in container: String) {
++            add((container as NSString).appendingPathComponent(storeRelativePath))
++        }
++
++        // 1. The container that LaunchServices/hotd0g exposes for PosterBoard.
+         let appsRoot = "/private/var/mobile/Containers/Data/Application"
+-        let rootGrant = asDict(hd_photos_grant(appsRoot))
+-        var paths: [String] = []
+-        if rootGrant.bool("ok"), let container = findPosterBoardContainer(in: appsRoot) {
+-            paths.append(container + "/Library/Application Support/PRBPosterExtensionDataStore")
+-        }
+-        paths.append("/private/var/mobile/Library/Application Support/PRBPosterExtensionDataStore")
+-        for path in paths {
+-            if asDict(hd_status(path)).bool("writable") { return URL(fileURLWithPath: path, isDirectory: true) }
+-            _ = hd_grant(path)
+-            if asDict(hd_status(path)).bool("writable") { return URL(fileURLWithPath: path, isDirectory: true) }
+-            _ = hd_fid_grant(path)
+-            if asDict(hd_status(path)).bool("writable") { return URL(fileURLWithPath: path, isDirectory: true) }
++        if let container = findPosterBoardContainer(in: appsRoot) {
++            addStore(in: container)
++        }
++
++        // 2. Known PosterBoard store locations in the mobile Library.
++        add("/private/var/mobile/Library/Application Support/PRBPosterExtensionDataStore")
++        add("/private/var/mobile/Library/Application Support/PosterBoard/PRBPosterExtensionDataStore")
++
++        // 3. Scan the other container roots used by Tendies Maker.
++        let extraRoots = [
++            "/var/mobile/Containers/Data/Application",
++            "/private/var/containers/Data/Application",
++            "/var/containers/Data/Application",
++            "/private/var/mobile/Containers/Shared/AppGroup",
++            "/private/var/containers/Shared/SystemGroup",
++            "/private/var/containers/Data/System",
++            "/private/var/mobile/Containers/Data/InternalDaemon",
++            "/private/var/mobile/Containers/Data/PluginKitPlugin"
++        ]
++        for root in extraRoots {
++            if let container = findPosterBoardContainer(in: root) {
++                addStore(in: container)
++            }
++        }
++
++        for path in candidates {
++            if let store = writableStore(at: path) {
++                hd_log_line("PosterBoard search: found writable store at \(path).")
++                return store
++            }
++        }
++
++        // 4. Last fallback: ask the inode sweep for any hidden store path.
++        let swept = (hd_inode_sweep_paths(800_000, 6) as? [[String: Any]]) ?? []
++        for entry in swept {
++            guard let path = entry["path"] as? String else { continue }
++            if let range = path.range(of: "/Library/Application Support/PosterBoard/PRBPosterExtensionDataStore") {
++                add(String(path[..<range.upperBound]))
++            } else if let range = path.range(of: "/Library/Application Support/PRBPosterExtensionDataStore") {
++                add(String(path[..<range.upperBound]))
++            }
++        }
++        for path in candidates {
++            if let store = writableStore(at: path) {
++                hd_log_line("PosterBoard search: found writable store from sweep at \(path).")
++                return store
++            }
+         }
++        hd_log_line("PosterBoard search: no writable store among \(candidates.count) candidate(s).")
+         return nil
+     }
+ 
