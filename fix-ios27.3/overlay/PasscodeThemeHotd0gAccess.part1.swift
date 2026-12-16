@@ -39,8 +39,18 @@ struct Hotd0gPasscodeThemeAccess: PasscodeThemeSystemAccess {
         // 1. hotd0g LocalStorage route: grant Library, then Caches, then the
         // TelephonyUI directory itself. This is the same route that installs
         // wallpapers on iOS 27.3.
-        let libraryGrant = Self.grant(Self.libraryPath)
-        let cachesGrant = Self.grant(Self.cachesPath)
+        var libraryGrant = Self.grant(Self.libraryPath)
+        var cachesGrant = Self.grant(Self.cachesPath)
+        if !Self.ok(libraryGrant) || !Self.ok(cachesGrant) {
+            // Some iOS builds refuse LocalStorage fid for Library, but the
+            // PhotosFileProvider traversal route still opens it (Swiss Knife
+            // uses the same relative path on iOS 27.3).
+            let libraryTraversal = hd_photos_grant(Self.libraryPath) as? [String: Any] ?? [:]
+            let cachesTraversal = hd_photos_grant(Self.cachesPath) as? [String: Any] ?? [:]
+            hd_log_line("Passcode access: photos traversal Library ok=\(Self.ok(libraryTraversal)) Caches ok=\(Self.ok(cachesTraversal))")
+            libraryGrant = Self.grant(Self.libraryPath)
+            cachesGrant = Self.grant(Self.cachesPath)
+        }
         let parentInfo = "hotd0g Library=\(Self.describe(libraryGrant)) Caches=\(Self.describe(cachesGrant))"
 
         // Pick the directory that exists on this device. An archive usually
@@ -57,5 +67,19 @@ struct Hotd0gPasscodeThemeAccess: PasscodeThemeSystemAccess {
         var isDir = (status["isDir"] as? NSNumber)?.boolValue == true
         var writable = (status["writable"] as? NSNumber)?.boolValue == true
 
+        if !Self.ok(targetGrant) || !writable {
+            let targetTraversal = hd_photos_grant(targetURL.path) as? [String: Any] ?? [:]
+            hd_log_line("Passcode access: photos traversal target=\(targetURL.lastPathComponent) ok=\(Self.ok(targetTraversal)) state=\(targetTraversal["state"] as? String ?? "?")")
+            targetGrant = Self.grant(targetURL.path)
+            status = hd_status(targetURL.path) as? [String: Any] ?? [:]
+            exists = (status["exists"] as? NSNumber)?.boolValue == true
+            isDir = (status["isDir"] as? NSNumber)?.boolValue == true
+            writable = (status["writable"] as? NSNumber)?.boolValue == true
+        }
+
         // If no TelephonyUI-* directory exists at all, create the requested one.
         if !exists, Self.ok(cachesGrant) {
+            try? FileManager.default.createDirectory(at: targetURL, withIntermediateDirectories: false)
+            targetGrant = Self.grant(targetURL.path)
+            status = hd_status(targetURL.path) as? [String: Any] ?? [:]
+            exists = (status["exists"] as? NSNumber)?.boolValue == true

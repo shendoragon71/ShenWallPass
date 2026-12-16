@@ -1,7 +1,3 @@
-            try? FileManager.default.createDirectory(at: targetURL, withIntermediateDirectories: false)
-            targetGrant = Self.grant(targetURL.path)
-            status = hd_status(targetURL.path) as? [String: Any] ?? [:]
-            exists = (status["exists"] as? NSNumber)?.boolValue == true
             isDir = (status["isDir"] as? NSNumber)?.boolValue == true
             writable = (status["writable"] as? NSNumber)?.boolValue == true
         }
@@ -59,3 +55,19 @@
         throw PasscodeThemeInstallerError.accessDenied(
             "\(parentInfo) | target=\(targetURL.lastPathComponent) \(Self.describe(targetGrant)) exists=\(exists) isDir=\(isDir) writable=\(writable)"
         )
+    }
+
+    func endAccess(_ grant: PasscodeThemeAccessGrant) {
+        guard let box = grant.token as? GrantBox else { return }
+        switch box.grant {
+        case .kamui(let handle):
+            hd_kamui_end(handle)
+        }
+    }
+
+    // MARK: - hotd0g helpers
+
+    private static func grant(_ path: String) -> [String: Any] {
+        hd_fid_grant(path) as? [String: Any] ?? [:]
+    }
+

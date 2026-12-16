@@ -29,6 +29,7 @@ workflows:
               "$CM_BUILD_DIR/fix-ios27.3/overlay/PasscodeThemeHotd0gAccess.part3.swift" \
               > ShenWall/PasscodeThemeHotd0gAccess.swift
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk5-installer.patch"
+          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk6-photos-library.patch"
           rm -f ShenWall/*.orig
       - name: Verify Xcode and project
         script: |

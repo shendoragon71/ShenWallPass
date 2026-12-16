@@ -1,19 +1,3 @@
-    }
-
-    func endAccess(_ grant: PasscodeThemeAccessGrant) {
-        guard let box = grant.token as? GrantBox else { return }
-        switch box.grant {
-        case .kamui(let handle):
-            hd_kamui_end(handle)
-        }
-    }
-
-    // MARK: - hotd0g helpers
-
-    private static func grant(_ path: String) -> [String: Any] {
-        hd_fid_grant(path) as? [String: Any] ?? [:]
-    }
-
     private static func ok(_ info: [String: Any]) -> Bool {
         (info["ok"] as? NSNumber)?.boolValue == true
     }
