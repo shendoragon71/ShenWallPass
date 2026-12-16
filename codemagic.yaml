@@ -37,6 +37,7 @@ workflows:
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk8b-kamui-classes.patch"
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk8c-themes.patch"
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk8d-kamui-logfix.patch"
+          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk9-import-passcode.patch"
           rm -f ShenWall/*.orig
       - name: Verify Xcode and project
         script: |
