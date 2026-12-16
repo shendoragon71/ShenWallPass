@@ -44,7 +44,7 @@ workflows:
           python3 - "$CM_BUILD_DIR" <<'PYDECODE'
           import base64, glob, gzip, os, sys
           root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk11-passcode-editor.patch.b64.*")))
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk11-passcode-editor.patch.b64.")))
           data = b"".join(open(path, "rb").read() for path in parts)
           raw = base64.b64decode(data)
           if raw[:2] == b"\x1f\x8b":
@@ -94,7 +94,7 @@ workflows:
           python3 - "$CM_BUILD_DIR" <<'PYDECODE21'
           import base64, glob, gzip, os, sys
           root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk21.part.*")))
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk21.part.")))
           data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
           raw = base64.b64decode(data)
           if raw[:2] == b"\x1f\x8b":
@@ -105,7 +105,7 @@ workflows:
           python3 - "$CM_BUILD_DIR" <<'PYDECODE22'
           import base64, glob, gzip, os, sys
           root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk22.part.*")))
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk22.part.")))
           data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
           raw = base64.b64decode(data)
           if raw[:2] == b"\x1f\x8b":
@@ -116,7 +116,7 @@ workflows:
           python3 - "$CM_BUILD_DIR" <<'PYDECODE23'
           import base64, glob, gzip, os, sys
           root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk23.part.*")))
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk23.part.")))
           data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
           raw = base64.b64decode(data)
           if raw[:2] == b"\x1f\x8b":
@@ -127,7 +127,7 @@ workflows:
           python3 - "$CM_BUILD_DIR" <<'PYDECODE24'
           import base64, glob, gzip, os, sys
           root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk24.part.*")))
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk24.part.")))
           data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
           raw = base64.b64decode(data)
           if raw[:2] == b"\x1f\x8b":
@@ -138,7 +138,7 @@ workflows:
           python3 - "$CM_BUILD_DIR" <<'PYDECODE25'
           import base64, glob, gzip, os, sys
           root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk25.part.*")))
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk25.part.")))
           data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
           raw = base64.b64decode(data)
           if raw[:2] == b"\x1f\x8b":
@@ -149,7 +149,7 @@ workflows:
           python3 - "$CM_BUILD_DIR" <<'PYDECODE26'
           import base64, glob, gzip, os, sys
           root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk26.part.*")))
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk26.part.")))
           data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
           raw = base64.b64decode(data)
           if raw[:2] == b"\x1f\x8b":
@@ -160,7 +160,7 @@ workflows:
           python3 - "$CM_BUILD_DIR" <<'PYDECODE27'
           import base64, glob, gzip, os, sys
           root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk27.part.*")))
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk27.part.")))
           data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
           raw = base64.b64decode(data)
           if raw[:2] == b"\x1f\x8b":
@@ -171,7 +171,7 @@ workflows:
           python3 - "$CM_BUILD_DIR" <<'PYDECODE28'
           import base64, glob, gzip, os, sys
           root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk28.part.*")))
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk28.part.")))
           data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
           raw = base64.b64decode(data)
           if raw[:2] == b"\x1f\x8b":
@@ -182,7 +182,7 @@ workflows:
           python3 - "$CM_BUILD_DIR" <<'PYDECODE29'
           import base64, glob, gzip, os, sys
           root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk29.part.*")))
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk29.part.")))
           data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
           raw = base64.b64decode(data)
           if raw[:2] == b"\x1f\x8b":
@@ -190,6 +190,31 @@ workflows:
           open("/tmp/chunk29.patch", "wb").write(raw)
           PYDECODE29
           patch -p1 --batch --forward < /tmp/chunk29.patch
+          python3 - "$CM_BUILD_DIR" <<'PYDECODE30'
+          import base64, glob, gzip, os, sys
+          root = sys.argv[1]
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk30.part.")))
+          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
+          raw = base64.b64decode(data)
+          if raw[:2] == b"\x1f\x8b":
+              raw = gzip.decompress(raw)
+          open("/tmp/chunk30.patch", "wb").write(raw)
+          PYDECODE30
+          patch -p1 --batch --forward < /tmp/chunk30.patch
+          assets="$CM_BUILD_DIR/shenwall-src/ShenWall-project/ShenWall/Assets.xcassets"
+          for icon in AppIconCrimson AppIconPurple AppIconOrange; do
+            mkdir -p "$assets/$icon.appiconset"
+            cat > "$assets/$icon.appiconset/Contents.json" <<'JSON'
+          {"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}
+          JSON
+          done
+          for preview in AppIconPreviewClassic AppIconPreviewCrimson AppIconPreviewPurple AppIconPreviewOrange; do
+            mkdir -p "$assets/$preview.imageset"
+            cat > "$assets/$preview.imageset/Contents.json" <<JSON
+          {"images":[{"filename":"$preview.png","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}
+          JSON
+          done
+          swift "$CM_BUILD_DIR/fix-ios27.3/make-app-icons.swift" "$assets"
           rm -f ShenWall/*.orig
       - name: Verify Xcode and project
         script: |
