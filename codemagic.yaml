@@ -17,12 +17,18 @@ workflows:
           mkdir -p "$SOURCE_ROOT"
           unzip -q "$CM_BUILD_DIR/ShenWall-project.zip" -d "$SOURCE_ROOT" -x '__MACOSX/*'
           cd "$SOURCE_ROOT/ShenWall-project"
-          for patch_file in chunk1.patch chunk1b.patch chunk2.patch chunk3.patch chunk4.patch chunk5.patch; do
+          for patch_file in chunk1.patch chunk1b.patch chunk2.patch chunk3.patch chunk4.patch; do
             if [ -f "$CM_BUILD_DIR/fix-ios27.3/$patch_file" ]; then
               echo "Applying $patch_file"
               patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/$patch_file"
             fi
           done
+          rm -f ShenWall/*.orig
+          cat "$CM_BUILD_DIR/fix-ios27.3/overlay/PasscodeThemeHotd0gAccess.part1.swift" \
+              "$CM_BUILD_DIR/fix-ios27.3/overlay/PasscodeThemeHotd0gAccess.part2.swift" \
+              "$CM_BUILD_DIR/fix-ios27.3/overlay/PasscodeThemeHotd0gAccess.part3.swift" \
+              > ShenWall/PasscodeThemeHotd0gAccess.swift
+          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk5-installer.patch"
           rm -f ShenWall/*.orig
       - name: Verify Xcode and project
         script: |

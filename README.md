@@ -14,7 +14,6 @@ patch -p1 < ../fix-ios27.3/chunk1b.patch
 patch -p1 < ../fix-ios27.3/chunk2.patch
 patch -p1 < ../fix-ios27.3/chunk3.patch
 patch -p1 < ../fix-ios27.3/chunk4.patch
-patch -p1 < ../fix-ios27.3/chunk5.patch
 ```
 
 What the patch changes:
@@ -31,3 +30,5 @@ The Siri Shortcuts service accepts an app only when the bundle ID in its signatu
 ## Passcode themes (.passthm) on iOS 27.3
 
 Chunk 5 makes passcode theme install use the hotd0g FileProvider `fid` route (`/private/var/mobile/Library`, `Caches`, then the `TelephonyUI-*` cache) and only falls back to Class-7. It also picks the `TelephonyUI-*` directory that exists on the device, writes every localized asset variant (including files that do not exist yet), and removes theme-created files on Restore. If Apply still fails, the log now shows which hotd0g grant failed and which `TelephonyUI-*` directories were found.
+
+In `codemagic.yaml` chunk 5 is applied as `fix-ios27.3/chunk5-installer.patch` plus the three overlay parts in `fix-ios27.3/overlay/` that rebuild `ShenWall/PasscodeThemeHotd0gAccess.swift`.
