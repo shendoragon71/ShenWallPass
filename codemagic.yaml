@@ -17,7 +17,7 @@ workflows:
           mkdir -p "$SOURCE_ROOT"
           unzip -q "$CM_BUILD_DIR/ShenWall-project.zip" -d "$SOURCE_ROOT" -x '__MACOSX/*'
           cd "$SOURCE_ROOT/ShenWall-project"
-          for patch_file in chunk1.patch chunk1b.patch chunk2.patch chunk3.patch; do
+          for patch_file in chunk1.patch chunk1b.patch chunk2.patch chunk3.patch chunk4.patch; do
             if [ -f "$CM_BUILD_DIR/fix-ios27.3/$patch_file" ]; then
               echo "Applying $patch_file"
               patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/$patch_file"
