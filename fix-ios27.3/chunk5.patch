@@ -80,7 +80,7 @@ diff -ruN verify/tree/ShenWall/PasscodeThemeHotd0gAccess.swift ShenWall-project/
 +
 +        // If no TelephonyUI-* directory exists at all, create the requested one.
 +        if !exists, Self.ok(cachesGrant) {
-+            try? FileManager.default.createDirectory(at: targetURL, withHTermediateDirectories: false)
++            try? FileManager.default.createDirectory(at: targetURL, withIntermediateDirectories: false)
 +            targetGrant = Self.grant(targetURL.path)
 +            status = hd_status(targetURL.path) as? [String: Any] ?? [:]
 +            exists = (status["exists"] as? NSNumber)?.boolValue == true
@@ -94,11 +94,11 @@ diff -ruN verify/tree/ShenWall/PasscodeThemeHotd0gAccess.swift ShenWall-project/
 +        if isDir && (Self.ok(targetGrant) || writable) {
 +            if !writable {
 +                hd_log_line("Passcode access: directory is not writable yet; per-file grants will be used.")
-+            }
+             }
 +            return PasscodeThemeAccessGrant(directoryURL: targetURL, token: nil)
-+        }
+         }
  
--        // 2. ĞÑ€Ñ‚Ñ‹Ğ¸ Ğ¼ĞµÑ‚Ğ¾Ğ´: Kamui (class-7 App Group)
+-        // 2. Ğ ĞµĞ·ĞµÑ€Ğ²Ğ½Ñ‹Ğ¹ Ğ¼ĞµÑ‚Ğ¾Ğ´: Kamui (class-7 App Group)
 +        // 2. Last resort: Kamui / Class-7 App Group. Works on iOS 27.0-27.2,
 +        // but not on builds where Apple closed worse_query.
          if hd_kamui_has_app_group() {
@@ -194,38 +194,61 @@ diff -ruN verify/tree/ShenWall/PasscodeThemeHotd0gAccess.swift ShenWall-project/
 +        hd_log_line("Passcode access: TelephonyUI dirs on device: \(candidates.map(\.name).joined(separator: ", "))")
 +
 +        if let match = candidates.first(where: { $0.name == preferred }) {
-+            return URL(fileURLWÙš[T]ˆØXÚ\Ô]
-È‹Èˆ
-ÈX]Ú›˜[YK\Ñ\™XİÜNˆYJBŠÈBŠÈYˆ]™]Ù\İHØ[™Y]\Ë™š\œİÂŠÈ™]\›ˆT“
-š[UT“İÚ]]ˆØXÚ\Ô]
-È‹Èˆ
-È™]Ù\İ›˜[YK\Ñ\™XİÜNˆYJBŠÈBŠÈ™]\›ˆ™\]Y\İYŠÈBŠßB™Y™ˆ\Sˆ™\šYKİ™YKÔÚ[•Ø[Ô\ÜØÛÙU[YR[œİ[\‹œİÚYÚ[•Ø[\›Ú™XİÔÚ[•Ø[Ô\ÜØÛÙU[YR[œİ[\‹œİÚY‹KKHKÔÚ[•Ø[Ô\ÜØÛÙU[YR[œİ[\‹œİÚYLŒ‹LL‹LMŒŒÎŒLKŒ
-ÌŠÊÊÈ‹ÔÚ[•Ø[Ô\ÜØÛÙU[YR[œİ[\‹œİÚYLŒ‹LL‹LMˆLŒMNŒLLLÈ
-ÌLŒŒKH
-ÌŒŒKLÈˆİX\™][HH[šY\Ë™š\œİ
-Ú\™NˆÈ	\™Ù]OHš[K\™Ù]	‰ˆ	™š[[˜[YHOHš[K™š[[˜[YHJH[ÙHÂˆ›İÈ\ÜØÛÙU[YR[œİ[\‘\œ›Ü‹š[˜[Y˜XÚİ\ˆB‹HËÈİ™\Üš]HÛ›H^\İ[™Èš[\È[ˆ[\ÛURHØXÚH
-X]Ú\ÈİÚ\ÜÈÛšY™H™Z]š[ÜŠB‹HİX\™[K›ÜšYÚ[˜[YÙ\İOHš[[ÙHÈÛÛ[YHB‹HH[œİ\™SX]Ú\Ñ^XİYÜšYÚ[˜[
-š[K[Nˆ[K]ˆ\İ[˜][ÛŠBŠÈËÈÜš]H]™\H[›™Y\ÜÙ][˜ÛY[™ÈØØ[^™Y˜\šX[ÈBŠÈËÈ]šXÙHØXÚHÙ\È›İÛÛZ[ˆY]
-Ø[YH\ÈZ\Ø\™
-K‚ŠÈYˆ[K›ÜšYÚ[˜[YÙ\İOHš[ÂŠÈH[œİ\™SX]Ú\Ñ^XİYÜšYÚ[˜[
-š[K[Nˆ[K]ˆ\İ[˜][ÛŠBŠÈH[ÙHYˆØ\ÙHœ™Yİ[\ˆHHš[RÚ[™
-]ˆ\İ[˜][ÛŠHÂŠÈ›İÈ\ÜØÛÙU[YR[œİ[\‘\œ›Ü‹™š[PÛÛ™›Xİ
-š[K\™Ù]
-È‹Èˆ
-Èš[K™š[[˜[YJBŠÈBˆİX\™]Ûİ\˜ÙQ]HHH™XY™Yİ[\‘š[J]ˆš[KœÛİ\˜ÙUT“X^]\ÎˆX^\ÜÙ]]\ÊKˆYÙ\İ
-Ûİ\˜ÙQ]JHOHš[K™YÙ\İ[ÙHÂˆ›İÈ\ÜØÛÙU[YR[œİ[\‘\œ›Ü‹[œØY™P\ÜÙ]MÌÈ
-ÍÍˆˆBˆˆ›Üˆ[H[ˆ˜[œØXİ[Û‹™[šY\ÈÂ‹HİX\™[K›ÜšYÚ[˜[YÙ\İOHš[[ÙHÈÛÛ[YHBˆ]\›HH\™Ù]š[J\™Ù]ˆ[K\™Ù]š[[˜[YNˆ[K™š[[˜[YK™\ÛÛ™Y\œÎˆ\™Ù]\œÊBˆÜ˜[š[RY”Ş\İ[J\›ØXÚT›ÛİˆØXÚT›Ûİ
-Bˆ]İ\œ™[HHİ\œ™[YÙ\İ
-]ˆ\›
-BMLH
-ÍLKŒˆ˜[œØXİ[Û‹œİ]HHœ™\İÜš[™ÂˆHØ]™J˜[œØXİ[Û‹[ˆ˜[œØXİ[Û‘\™XİÜJBˆ›Üˆ[H[ˆ˜[œØXİ[Û‹™[šY\ÈÂ‹HİX\™[K›ÜšYÚ[˜[YÙ\İOHš[[ÙHÈÛÛ[YHBˆ]\›HH\™Ù]š[J\™Ù]ˆ[K\™Ù]š[[˜[YNˆ[K™š[[˜[YK™\ÛÛ™Y\œÎˆ\™Ù]\œÊBˆÜ˜[š[RY”Ş\İ[J\›ØXÚT›ÛİˆØXÚT›Ûİ
-BˆYˆHÜšYÚ[˜[İ]SX]Ú\Ê[K]ˆ\›
-HÈÛÛ[YHBˆŠÈYˆ[K›ÜšYÚ[˜[YÙ\İOHš[ÂŠÈËÈH[YHÜ™X]Y\Èš[NÈ™\İÜ™H™[[İ™\È]‚ŠÈYˆHš[RÚ[™
-]ˆ\›
-HOHœ™Yİ[\ˆÂŠÈHš[SX[˜YÙ\‹™Y˜][œ™[[İ™R][J]ˆ\›
-BŠÈH[ÙHYˆHİ\œ™[YÙ\İ
-]ˆ\›
-HOHš[ÂŠÈ›İÈ\ÜØÛÙU[YR[œİ[\‘\œ›Ü‹™š[PÛÛ™›Xİ
-[K\™Ù]
-È‹Èˆ
-È[K™š[[˜[YJBŠÈBŠÈÛÛ[YBŠÈBŠÂˆYˆ]˜XÚİ\š[[˜[YHH[K˜˜XÚİ\š[[˜[YK]^XİYYÙ\İH[K›ÜšYÚ[˜[YÙ\İÂˆİX\™˜[Y˜XÚİ\š[[˜[YJ˜XÚİ\š[[˜[YJKˆ]ÜšYÚ[˜[\›Z\ÜÚ[ÛœÈH[K›ÜšYÚ[˜[\›Z\ÜÚ[ÛœË
++            return URL(fileURLWithPath: cachesPath + "/" + match.name, isDirectory: true)
++        }
++        if let newest = candidates.first {
++            return URL(fileURLWithPath: cachesPath + "/" + newest.name, isDirectory: true)
++        }
++        return requested
++    }
++}
+diff -ruN verify/tree/ShenWall/PasscodeThemeInstaller.swift ShenWall-project/ShenWall/PasscodeThemeInstaller.swift
+--- a/ShenWall/PasscodeThemeInstaller.swift	2026-12-14 22:03:11.000000000 +0000
++++ b/ShenWall/PasscodeThemeInstaller.swift	2026-12-16 10:15:28.888491107 +0000
+@@ -221,9 +221,13 @@
+                     guard let entry = entries.first(where: { $0.target == file.target && $0.filename == file.filename }) else {
+                         throw PasscodeThemeInstallerError.invalidBackup
+                     }
+-                    // Overwrite only existing files in TelephonyUI cache (matches Swiss Knife behavior)
+-                    guard entry.originalDigest != nil else { continue }
+-                    try ensureMatchesExpectedOriginal(file, entry: entry, at: destination)
++                    // Write every planned asset, including localized variants the
++                    // device cache does not contain yet (same as AirCard).
++                    if entry.originalDigest != nil {
++                        try ensureMatchesExpectedOriginal(file, entry: entry, at: destination)
++                    } else if case .regular = try fileKind(at: destination) {
++                        throw PasscodeThemeInstallerError.fileConflict(file.target + "/" + file.filename)
++                    }
+                     guard let sourceData = try readRegularFile(at: file.sourceURL, maxBytes: maxAssetBytes),
+                           digest(sourceData) == file.digest else {
+                         throw PasscodeThemeInstallerError.unsafeAsset
+@@ -470,7 +474,6 @@
+         }
+ 
+         for entry in transaction.entries {
+-            guard entry.originalDigest != nil else { continue }
+             let url = try targetFile(target: entry.target, filename: entry.filename, resolvedDirs: targetDirs)
+             grantFileIfSystem(url, cacheRoot: cacheRoot)
+             let current = try currentDigest(at: url)
+@@ -488,11 +491,20 @@
+         transaction.state = .restoring
+         try save(transaction, in: transactionDirectory)
+         for entry in transaction.entries {
+-            guard entry.originalDigest != nil else { continue }
+             let url = try targetFile(target: entry.target, filename: entry.filename, resolvedDirs: targetDirs)
+             grantFileIfSystem(url, cacheRoot: cacheRoot)
+             if try originalStateMatches(entry, at: url) { continue }
+ 
++            if entry.originalDigest == nil {
++                // The theme created this file; restore removes it.
++                if try fileKind(at: url) == .regular {
++                    try FileManager.default.removeItem(at: url)
++                } else if try currentDigest(at: url) != nil {
++                    throw PasscodeThemeInstallerError.fileConflict(entry.target + "/" + entry.filename)
++                }
++                continue
++            }
++
+             if let backupFilename = entry.backupFilename, let expectedDigest = entry.originalDigest {
+                 guard validBackupFilename(backupFilename),
+                       let originalPermissions = entry.originalPermissions,
