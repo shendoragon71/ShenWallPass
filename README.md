@@ -13,11 +13,12 @@ patch -p1 < ../fix-ios27.3/chunk1.patch
 patch -p1 < ../fix-ios27.3/chunk1b.patch
 patch -p1 < ../fix-ios27.3/chunk2.patch
 patch -p1 < ../fix-ios27.3/chunk3.patch
+patch -p1 < ../fix-ios27.3/chunk4.patch
 ```
 
 What the patch changes:
 
-- Class-7: Apple patched the Class-7 App Group path in iOS 27.3. The app now detects this and shows a clear message. It also reuses the inode sweep and writes grant diagnostics to the log.
+- Class-7: the route is attempted on every iOS build, including iOS 27.3. It reuses the inode sweep and writes grant diagnostics to the log.
 - hotd0g: a refused XPC connection (4097) is no longer treated as connected. The app retries with a fresh connection, closes dead connections, stops waiting when the connection drops, and logs the signing identity and a hint about the Shortcuts app, device restart, and bundle ID match.
 
 ## Important: bundle ID must match the signature
