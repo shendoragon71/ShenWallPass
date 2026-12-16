@@ -179,6 +179,17 @@ workflows:
           open("/tmp/chunk28.patch", "wb").write(raw)
           PYDECODE28
           patch -p1 --batch --forward < /tmp/chunk28.patch
+          python3 - "$CM_BUILD_DIR" <<'PYDECODE29'
+          import base64, glob, gzip, os, sys
+          root = sys.argv[1]
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk29.part.*")))
+          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
+          raw = base64.b64decode(data)
+          if raw[:2] == b"\x1f\x8b":
+              raw = gzip.decompress(raw)
+          open("/tmp/chunk29.patch", "wb").write(raw)
+          PYDECODE29
+          patch -p1 --batch --forward < /tmp/chunk29.patch
           rm -f ShenWall/*.orig
       - name: Verify Xcode and project
         script: |
