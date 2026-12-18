@@ -25,7 +25,7 @@ What the patch changes:
 
 The Siri Shortcuts service accepts an app only when the bundle ID in its signature (the `application-identifier` entitlement) matches the installed bundle ID. Otherwise it closes the connection with error 4097.
 
-The app uses `com.shenwall.app` everywhere. The Xcode project sets `PRODUCT_BUNDLE_IDENTIFIER = com.shenwall.app`, `codemagic.yaml` sets `BUNDLE_ID` to `com.shenwall.app`, and the build passes that value to `xcodebuild` and checks the finished IPA. Sign the app with a profile whose app ID is `com.shenwall.app`. If the log line `hotd0g identity: service sees "..."` shows another ID, the signing profile uses a different app ID.
+The app uses `app.eggplant8720.plum1769` everywhere. The Xcode project sets `PRODUCT_BUNDLE_IDENTIFIER = app.eggplant8720.plum1769`, `codemagic.yaml` sets `BUNDLE_ID` to `app.eggplant8720.plum1769`, and the build passes that value to `xcodebuild` and checks the finished IPA. Sign the app with a profile whose app ID is `app.eggplant8720.plum1769`. If the log line `hotd0g identity: service sees "..."` shows another ID, the signing profile uses a different app ID.
 
 ## Passcode themes (.passthm) on iOS 27.3
 
