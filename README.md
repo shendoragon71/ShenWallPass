@@ -32,3 +32,12 @@ The app uses `com.shenwall.app` everywhere. The Xcode project sets `PRODUCT_BUND
 Chunk 5 makes passcode theme install use the hotd0g FileProvider `fid` route (`/private/var/mobile/Library`, `Caches`, then the `TelephonyUI-*` cache) and only falls back to Class-7. It also picks the `TelephonyUI-*` directory that exists on the device, writes every localized asset variant (including files that do not exist yet), and removes theme-created files on Restore. If Apply still fails, the log now shows which hotd0g grant failed and which `TelephonyUI-*` directories were found.
 
 In `codemagic.yaml` chunk 5 is applied as `fix-ios27.3/chunk5-installer.patch` plus the three overlay parts in `fix-ios27.3/overlay/` that rebuild `ShenWall/PasscodeThemeHotd0gAccess.swift`.
+
+## Exploit engines on the main screen
+
+The main screen lets you pick one of two engines:
+
+- `hotd0g` (Siri Shortcuts): claimed by its creator for iOS 15 and iOS 27.3 RC. This claim does not guarantee that it works on those versions.
+- `Escape` (Exploit Escape / BQCore sandbox escape): supported versions iOS 26.0 through 27.2. Wallpapers and NeoSpring are available when the version is supported. The Status Bar and passcode theme tabs are locked for this engine.
+
+Chunk 34 adds the Escape sources and the engine chooser. The hotd0g path stays unchanged.
