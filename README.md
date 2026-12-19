@@ -1,6 +1,6 @@
 # ShenWallPass
 
-## Hotfix for Z_S 27.3 (build 24C65)
+## Hotfix for iOS 27.3 (build 24C65)
 
 Patch files are in `fix-ios27.3/`.
 
