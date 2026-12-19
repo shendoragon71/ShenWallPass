@@ -34,7 +34,10 @@ writePNG(scaled(original, side: 240), assets.appendingPathComponent("AppIconPrev
 let jobs: [(String, String, Double)] = [
     ("AppIconCrimson", "AppIconPreviewCrimson", -17.0),
     ("AppIconPurple", "AppIconPreviewPurple", -86.0),
-    ("AppIconOrange", "AppIconPreviewOrange", 23.0)
+    ("AppIconOrange", "AppIconPreviewOrange", 23.0),
+    ("AppIconEmerald", "AppIconPreviewEmerald", 150.0),
+    ("AppIconTurquoise", "AppIconPreviewTurquoise", 185.0),
+    ("AppIconYellow", "AppIconPreviewYellow", 60.0)
 ]
 let clamped = base.clampedToExtent().cropped(to: base.extent)
 for (iconName, previewName, degrees) in jobs {
