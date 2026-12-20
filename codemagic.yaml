@@ -6,7 +6,7 @@ workflows:
     environment:
       xcode: latest
       vars:
-        BUNDLE_ID: app.eggplant8720.plum1769
+        BUNDLE_ID: com.severance.mobile.yuhsGW
         XCODE_SCHEME: ShenWall
     scripts:
       - name: Unpack project and apply hotfix patches
