@@ -37,7 +37,8 @@ let jobs: [(String, String, Double)] = [
     ("AppIconOrange", "AppIconPreviewOrange", 23.0),
     ("AppIconEmerald", "AppIconPreviewEmerald", 150.0),
     ("AppIconTurquoise", "AppIconPreviewTurquoise", 185.0),
-    ("AppIconYellow", "AppIconPreviewYellow", 60.0)
+    ("AppIconYellow", "AppIconPreviewYellow", 60.0),
+    ("AppIconAstra", "AppIconPreviewAstra", 200.0)
 ]
 let clamped = base.clampedToExtent().cropped(to: base.extent)
 for (iconName, previewName, degrees) in jobs {
