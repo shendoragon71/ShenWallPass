@@ -1,0 +1,56 @@
+import Foundation
+import CoreImage
+import CoreGraphics
+import ImageIO
+
+let args = CommandLine.arguments
+guard args.count > 1 else { fatalError("assets path missing") }
+let assets = URL(fileURLWithPath: args[1])
+let fm = FileManager.default
+let repoFix = URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("fix-ios27.3")
+
+func loadBase64Asset(_ prefix: String) -> Data? {
+    let dir = repoFix.appendingPathComponent("assets")
+    guard let names = try? fm.contentsOfDirectory(atPath: dir.path) else { return nil }
+    let matching = names.filter { $0 == prefix || $0.hasPrefix(prefix + ".") }.sorted()
+    guard !matching.isEmpty else { return nil }
+    var joined = ""
+    for name in matching {
+        guard let rawPart = try? String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8) else { return nil }
+        joined += rawPart.replacingOccurrences(of: "base64:", with: "")
+    }
+    let clean = joined.filter { !$0.isWhitespace }
+    return Data(base64Encoded: clean)
+}
+
+let appIconURL = assets.appendingPathComponent("AppIcon.appiconset/AppIcon.png")
+// The original red icon is preserved as the Classic alternate and is the hue source for the other colour icons.
+let classicDir = assets.appendingPathComponent("AppIconClassic.appiconset")
+if !fm.fileExists(atPath: classicDir.appendingPathComponent("Contents.json").path) {
+    try? fm.createDirectory(at: classicDir, withIntermediateDirectories: true)
+    let contents = "{\"images\":[{\"filename\":\"AppIcon.png\",\"idiom\":\"universal\",\"platform\":\"ios\",\"size\":\"1024x1024\"}],\"info\":{\"author\":\"xcode\",\"version\":1}}"
+    try? contents.write(to: classicDir.appendingPathComponent("Contents.json"), atomically: true, encoding: .utf8)
+}
+let classicURL = classicDir.appendingPathComponent("AppIcon.png")
+if !fm.fileExists(atPath: classicURL.path), fm.fileExists(atPath: appIconURL.path) {
+    try? fm.copyItem(at: appIconURL, to: classicURL)
+}
+
+let context = CIContext(options: nil)
+
+func writePNG(_ image: CGImage, _ url: URL) {
+    let dir = url.deletingLastPathComponent()
+    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    guard let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else {
+        fatalError("cannot create PNG destination: \(url.path)")
+    }
+    CGImageDestinationAddImage(dest, image, nil)
+    guard CGImageDestinationFinalize(dest) else { fatalError("cannot write \(url.path)") }
+}
+
+func scaled(_ image: CGImage, side: Int) -> CGImage {
+    guard let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
+        fatalError("cannot create preview context")
+    }
+    ctx.interpolationQuality = .high
+    ctx.draw(image, in CGRect(x: 
