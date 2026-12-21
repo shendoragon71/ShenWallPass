@@ -1,0 +1,218 @@
+diff --git a/ShenWall/ContentView.swift b/ShenWall/ContentView.swift
+index 9431d26..883d833 100644
+--- a/ShenWall/ContentView.swift
++++ b/ShenWall/ContentView.swift
+@@ -107,7 +107,7 @@ struct ContentView: View {
+ 
+     var body: some View {
+         ZStack {
+-            ThemeBackground(accent: accent, highlight: palette.highlight, reduceTransparency: reduceTransparency)
++            ThemeBackground(accent: accent, highlight: palette.highlight, reduceTransparency: reduceTransparency, starfield: palette == .astro)
+                 .ignoresSafeArea()
+                 .accessibilityIdentifier("theme-background-layer")
+ 
+@@ -1661,6 +1661,7 @@ private struct ThemeBackground: View {
+     let accent: Color
+     let highlight: Color
+     let reduceTransparency: Bool
++    var starfield: Bool = false
+ 
+     var body: some View {
+         GeometryReader { proxy in
+@@ -1672,6 +1673,17 @@ private struct ThemeBackground: View {
+                     startPoint: .topLeading,
+                     endPoint: .bottomTrailing
+                 )
++                if starfield && !reduceTransparency {
++                    ForEach(0..<44, id: \.self) { i in
++                        let fx = CGFloat((i * 73 + 17) % 100) / 100
++                        let fy = CGFloat((i * 37 + 11) % 100) / 100
++                        let d = CGFloat(1 + (i % 3)) * 0.9
++                        Circle()
++                            .fill(Color.white.opacity(i % 4 == 0 ? 0.9 : 0.45))
++                            .frame(width: d, height: d)
++                            .position(x: size.width * fx, y: size.height * fy)
++                    }
++                }
+                 if !reduceTransparency {
+                     Circle()
+                         .fill(RadialGradient(colors: [accent.opacity(0.30), .clear], center: .center, startRadius: 0, endRadius: glow * 0.52))
+@@ -1816,7 +1828,7 @@ private final class TrackedDocumentPicker: UIDocumentPickerViewController {
+ }
+ 
+ enum AppIconOption: String, CaseIterable, Identifiable {
+-    case classic, crimson, purple, orange, emerald, turquoise, yellow
++    case classic, crimson, purple, orange, emerald, turquoise, yellow, astro
+ 
+     var id: String { rawValue }
+     var title: LocalizedStringKey {
+@@ -1828,6 +1840,7 @@ enum AppIconOption: String, CaseIterable, Identifiable {
+         case .emerald: return "icon_emerald"
+         case .turquoise: return "icon_turquoise"
+         case .yellow: return "icon_yellow"
++        case .astro: return "icon_astro"
+         }
+     }
+     var systemName: String? {
+@@ -1839,6 +1852,7 @@ enum AppIconOption: String, CaseIterable, Identifiable {
+         case .emerald: return "AppIconEmerald"
+         case .turquoise: return "AppIconTurquoise"
+         case .yellow: return "AppIconYellow"
++        case .astro: return "AppIconAstro"
+         }
+     }
+     var previewAsset: String {
+@@ -1850,6 +1864,7 @@ enum AppIconOption: String, CaseIterable, Identifiable {
+         case .emerald: return "AppIconPreviewEmerald"
+         case .turquoise: return "AppIconPreviewTurquoise"
+         case .yellow: return "AppIconPreviewYellow"
++        case .astro: return "AppIconPreviewAstro"
+         }
+     }
+     init(systemName: String?) {
+@@ -1860,6 +1875,7 @@ enum AppIconOption: String, CaseIterable, Identifiable {
+         case "AppIconEmerald": self = .emerald
+         case "AppIconTurquoise": self = .turquoise
+         case "AppIconYellow": self = .yellow
++        case "AppIconAstro": self = .astro
+         default: self = .classic
+         }
+     }
+diff --git a/ShenWall/ThemeManager.swift b/ShenWall/ThemeManager.swift
+index e9b5694..789d7a2 100644
+--- a/ShenWall/ThemeManager.swift
++++ b/ShenWall/ThemeManager.swift
+@@ -3,7 +3,7 @@ import SwiftUI
+ /// One source for the colour identity of every ShenWall theme. The raw values
+ /// preserve the choices saved by previous versions of the app.
+ enum ShenWallPalette: String, CaseIterable, Identifiable {
+-    case red, crimson = "raspberry", violet = "purple", orange, emerald, turquoise, yellow
++    case red, crimson = "raspberry", violet = "purple", orange, emerald, turquoise, yellow, astro
+     var id: String { rawValue }
+     var title: LocalizedStringKey {
+         switch self {
+@@ -14,6 +14,7 @@ enum ShenWallPalette: String, CaseIterable, Identifiable {
+         case .emerald: return "theme_emerald"
+         case .turquoise: return "theme_turquoise"
+         case .yellow: return "theme_yellow"
++        case .astro: return "theme_astro"
+         }
+     }
+     /// The logo shown in the app header, matched to the colour theme.
+@@ -26,6 +27,7 @@ enum ShenWallPalette: String, CaseIterable, Identifiable {
+         case .emerald: return "AppIconPreviewEmerald"
+         case .turquoise: return "AppIconPreviewTurquoise"
+         case .yellow: return "AppIconPreviewYellow"
++        case .astro: return "AppIconPreviewAstro"
+         }
+     }
+     var hex: UInt {
+@@ -37,6 +39,7 @@ enum ShenWallPalette: String, CaseIterable, Identifiable {
+         case .emerald: return 0x10B981
+         case .turquoise: return 0x14B8A6
+         case .yellow: return 0xFACC15
++        case .astro: return 0x8FE4FF
+         }
+     }
+     var accent: Color {
+@@ -55,6 +58,7 @@ enum ShenWallPalette: String, CaseIterable, Identifiable {
+         case .emerald: value = 0x34D399
+         case .turquoise: value = 0x2DD4BF
+         case .yellow: value = 0xFFE066
++        case .astro: value = 0xF3F0FF
+         }
+         return Color(red: Double((value >> 16) & 0xff) / 255,
+                     green: Double((value >> 8) & 0xff) / 255,
+@@ -75,6 +79,7 @@ enum ShenWallPalette: String, CaseIterable, Identifiable {
+         case .emerald: return Color(red: 0.02, green: 0.55, blue: 0.36)
+         case .turquoise: return Color(red: 0, green: 0.55, blue: 0.50)
+         case .yellow: return Color(red: 0.78, green: 0.58, blue: 0)
++        case .astro: return Color(red: 0.09, green: 0.15, blue: 0.48)
+         }
+     }
+     var actionText: Color { self == .violet ? .white : Color(red: 0.02, green: 0.02, blue: 0.03) }
+diff --git a/ShenWall/de.lproj/Localizable.strings b/ShenWall/de.lproj/Localizable.strings
+index 7af579c..b73ac3f 100644
+--- a/ShenWall/de.lproj/Localizable.strings
++++ b/ShenWall/de.lproj/Localizable.strings
+@@ -236,6 +236,7 @@
+ "icon_emerald" = "Smaragd";
+ "icon_turquoise" = "Türkis";
+ "icon_yellow" = "Gelb";
++"icon_astro" = "Astro";
+ 
+ "theme_red" = "Rotes Neon";
+ "theme_crimson" = "Karmesinrot";
+@@ -244,3 +245,4 @@
+ "theme_emerald" = "Smaragd";
+ "theme_turquoise" = "Türkis";
+ "theme_yellow" = "Gelb";
++"theme_astro" = "Astro";
+diff --git a/ShenWall/en.lproj/Localizable.strings b/ShenWall/en.lproj/Localizable.strings
+index 0819e5c..087afcd 100644
+--- a/ShenWall/en.lproj/Localizable.strings
++++ b/ShenWall/en.lproj/Localizable.strings
+@@ -236,6 +236,7 @@
+ "icon_emerald" = "Emerald";
+ "icon_turquoise" = "Turquoise";
+ "icon_yellow" = "Yellow";
++ "icon_astro" = "Astro";
+ 
+ "theme_red" = "Red Neon";
+ "theme_crimson" = "Crimson";
+@@ -244,3 +245,4 @@
+ "theme_emerald" = "Emerald";
+ "theme_turquoise" = "Turquoise";
+ "theme_yellow" = "Yellow";
++"theme_astro" = "Astro";
+diff --git a/ShenWall/es.lproj/Localizable.strings b/ShenWall/es.lproj/Localizable.strings
+index d87f132..179482b 100644
+--- a/ShenWall/es.lproj/Localizable.strings
++++ b/ShenWall/es.lproj/Localizable.strings
+@@ -236,6 +236,7 @@
+ "icon_emerald" = "Esmeralda";
+ "icon_turquoise" = "Turquesa";
+ "icon_yellow" = "Amarillo";
++"icon_astro" = "Astro";
+ 
+ "theme_red" = "Ngón rojo";
+ "theme_crimson" = "Carmesí";
+@@ -244,3 +245,4 @@
+ "theme_emerald" = "Esmeralda";
+ "theme_turquoise" = "Turquesa";
+ "theme_yellow" = "Amarillo";
++"theme_astro" = "Astro";
+diff --git a/ShenWall/ru.lproj/Localizable.strings b/ShenWall/ru.lproj/Localizable.strings
+index 74a0bf1..4e0334a 100644
+--- a/ShenWall/ru.lproj/Localizable.strings
++++ b/ShenWall/ru.lproj/Localizable.strings
+@@ -237,6 +237,7 @@
+ "icon_emerald" = "Изумрудная";
+ "icon_turquoise" = "Бирюзовая";
+ "icon_yellow" = "Жёлтая";
++"icon_astro" = "Астро";
+ 
+ "theme_red" = "Красный неон";
+ "theme_crimson" = "Малиновый";
+@@ -245,3 +246,4 @@
+ "theme_emerald" = "Изумрудный";
+ "theme_turquoise" = "Бирюзовый";
+ "theme_yellow" = "Жёлтый";
++"theme_astro" = "Астро";
+diff --git a/ShenWall/zh-Hans.lproj/Localizable.strings b/ShenWall/zh-Hans.lproj/Localizable.strings
+index cb23b1e..2a5d0d3 100644
+--- a/ShenWall/zh-Hans.lproj/Localizable.strings
++++ b/ShenWall/zh-Hans.lproj/Localizable.strings
+@@ -236,6 +236,7 @@
+ "icon_emerald" = "翡翠绿";
+ "icon_turquoise" = "绿松石";
+ "icon_yellow" = "黄色";
++"icon_astro" = "星际";
+ 
+ "theme_red" = "红色霓虹";
+ "theme_crimson" = "深红色";
+@@ -244,3 +245,4 @@
+ "theme_emerald" = "祖母绿";
+ "theme_turquoise" = "青绿色";
+ "theme_yellow" = "黄色";
++"theme_astro" = "星际";
