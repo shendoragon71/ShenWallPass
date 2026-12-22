@@ -6,8 +6,10 @@ import ImageIO
 let args = CommandLine.arguments
 guard args.count > 1 else { fatalError("assets path missing") }
 let assets = URL(fileURLWithPath: args[1])
-let sourceURL = assets.appendingPathComponent("AppIcon.appiconset/AppIcon.png")
-guard let base = CIImage(contentsOf: sourceURL) else { fatalError("source AppIcon.png not found") }
+let astraURL = assets.appendingPathComponent("AppIcon.appiconset/AppIcon.png")
+let classicURL = assets.appendingPathComponent("AppIconClassic.appiconset/AppIcon.png")
+guard let astraBase = CIImage(contentsOf: astraURL) else { fatalError("source AppIcon.png not found") }
+guard let classicBase = CIImage(contentsOf: classicURL) else { fatalError("source AppIconClassic.png not found") }
 let context = CIContext(options: nil)
 
 func writePNG(_ image: CGImage, _ url: URL) {
@@ -28,8 +30,17 @@ func scaled(_ image: CGImage, side: Int) -> CGImage {
     return result
 }
 
-guard let original = context.createCGImage(base, from: base.extent) else { fatalError("cannot decode primary icon") }
-writePNG(scaled(original, side: 240), assets.appendingPathComponent("AppIconPreviewClassic.imageset/AppIconPreviewClassic.png"))
+// Default icon: Astra (the white pearl moonstone icon).
+guard let astraOriginal = context.createCGImage(astraBase, from: astraBase.extent) else { fatalError("cannot decode primary icon") }
+writePNG(scaled(astraOriginal, side: 240), assets.appendingPathComponent("AppIconPreviewAstra.imageset/AppIconPreviewAstra.png"))
+if args.count > 2 {
+    writePNG(scaled(astraOriginal, side: 4096), URL(fileURLWithPath: args[2]))
+    print("Generated 4K Astra icon")
+}
+
+// Alternate classic icon and the hue-shifted colour icons keep the old artwork.
+guard let classicOriginal = context.createCGImage(classicBase, from: classicBase.extent) else { fatalError("cannot decode classic icon") }
+writePNG(scaled(classicOriginal, side: 240), assets.appendingPathComponent("AppIconPreviewClassic.imageset/AppIconPreviewClassic.png"))
 
 let jobs: [(String, String, Double)] = [
     ("AppIconCrimson", "AppIconPreviewCrimson", -17.0),
@@ -39,13 +50,13 @@ let jobs: [(String, String, Double)] = [
     ("AppIconTurquoise", "AppIconPreviewTurquoise", 185.0),
     ("AppIconYellow", "AppIconPreviewYellow", 60.0)
 ]
-let clamped = base.clampedToExtent().cropped(to: base.extent)
+let clamped = classicBase.clampedToExtent().cropped(to: classicBase.extent)
 for (iconName, previewName, degrees) in jobs {
     let filter = CIFilter(name: "CIHueAdjust")!
     filter.setValue(clamped, forKey: kCIInputImageKey)
     filter.setValue(CGFloat(degrees) * .pi / 180.0, forKey: kCIInputAngleKey)
-    guard let output = filter.outputImage?.cropped(to: base.extent),
-          let cg = context.createCGImage(output, from: base.extent) else { fatalError("hue adjust failed for \(iconName)") }
+    guard let output = filter.outputImage?.cropped(to: classicBase.extent),
+          let cg = context.createCGImage(output, from: classicBase.extent) else { fatalError("hue adjust failed for \(iconName)") }
     writePNG(cg, assets.appendingPathComponent("\(iconName).appiconset/AppIcon.png"))
     writePNG(scaled(cg, side: 240), assets.appendingPathComponent("\(previewName).imageset/\(previewName).png"))
     print("Generated \(iconName)")
