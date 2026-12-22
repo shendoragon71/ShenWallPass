@@ -212,6 +212,17 @@ workflows:
           open("/tmp/chunk31.patch", "wb").write(raw)
           PYDECODE31
           patch -p1 --batch --forward < /tmp/chunk31.patch
+          python3 - "$CM_BUILD_DIR" <<'PYDECODE32'
+          import base64, glob, gzip, os, sys
+          root = sys.argv[1]
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk32.part.*")))
+          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
+          raw = base64.b64decode(data)
+          if raw[:2] == b"\x1f\x8b":
+              raw = gzip.decompress(raw)
+          open("/tmp/chunk32.patch", "wb").write(raw)
+          PYDECODE32
+          patch -p1 --batch --forward < /tmp/chunk32.patch
           assets="$CM_BUILD_DIR/shenwall-src/ShenWall-project/ShenWall/Assets.xcassets"
           mkdir -p "$assets/AppIconClassic.appiconset"
           cp "$assets/AppIcon.appiconset/AppIcon.png" "$assets/AppIconClassic.appiconset/AppIcon.png"
