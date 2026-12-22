@@ -1,0 +1,350 @@
+--- a/ShenWall/KamuiPosterBoardAccess.m
++++ b/ShenWall/KamuiPosterBoardAccess.m
+@@ -13,12 +13,16 @@
+ typedef void *(*KAMUICreateQuery)(void);
+ typedef void (*KAMUISetU64)(void *, uint64_t);
+ typedef void (*KAMUISetObject)(void *, xpc_object_t);
++typedef void (*KAMUISetCString)(void *, const char *);
+ typedef void *(*KAMUIGetResult)(void *);
+ typedef char *(*KAMUICopyToken)(void *);
+ typedef const char *(*KAMUIGetPath)(void *);
+ typedef void (*KAMUIFreeQuery)(void *);
+ typedef xpc_object_t (*KAMUIStringCreate)(const char *);
+ typedef void (*KAMUIXPCRelease)(xpc_object_t);
++typedef void *(*KAMUIGetError)(void *);
++typedef const char *(*KAMUIErrorMessage)(void *);
++typedef int (*KAMUIErrorPosix)(void *);
+ 
+ static NSRecursiveLock *KamuiLock(void) {
+     static NSRecursiveLock *lock;
+@@ -54,6 +58,33 @@
+     return root;
+ }
+ 
++static NSString *KamuiGroupIdentifier(NSString *groupRoot) {
++    if (!groupRoot.length) return nil;
++    void *security = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_NOW | RTLD_LOCAL);
++    typedef CFTypeRef (*CreateTask)(CFAllocatorRef);
++    typedef CFTypeRef (*CopyEntitlement)(CFTypeRef, CFStringRef, CFErrorRef *);
++    CreateTask createTask = (CreateTask)dlsym(security ?: RTLD_DEFAULT, "SecTaskCreateFromSelf");
++    CopyEntitlement copyEntitlement = (CopyEntitlement)dlsym(security ?: RTLD_DEFAULT, "SecTaskCopyValueForEntitlement");
++    if (!createTask || !copyEntitlement) return nil;
++    CFTypeRef task = createTask(kCFAllocatorDefault);
++    CFTypeRef groupList = (task && copyEntitlement) ? copyEntitlement(task, CFSTR("com.apple.security.application-groups"), NULL) : NULL;
++    NSString *groupID = nil;
++    if (groupList && CFGetTypeID(groupList) == CFArrayGetTypeID()) {
++        CFArrayRef groups = (CFArrayRef)groupList;
++        for (CFIndex i = 0; i < CFArrayGetCount(groups); i++) {
++            CFTypeRef item = CFArrayGetValueAtIndex(groups, i);
++            if (item && CFGetTypeID(item) == CFStringGetTypeID()) {
++                NSString *candidate = (__bridge NSString *)item;
++                NSURL *url = [[NSFileManager defaultManager] containerURLForSecurityApplicationGroupIdentifier:candidate];
++                if ([url.path isEqualToString:groupRoot]) { groupID = candidate; break; }
++            }
++        }
++    }
++    if (groupList) CFRelease(groupList);
++    if (task) CFRelease(task);
++    return groupID;
++}
++
+ static BOOL KamuiRestoreCaches(NSString *caches, NSString *backup) {
+     NSFileManager *fm = NSFileManager.defaultManager;
+     if ([fm fileExistsAtPath:backup]) {
+@@ -77,41 +108,19 @@
+     return YES;
+ }
+ 
++static NSString *KamuiDots(NSUInteger count) {
++    NSMutableArray<NSString *> *parts = [NSMutableArray arrayWithCapacity:count];
++    for (NSUInteger i = 0; i < count; i++) [parts addObject:@".."];
++    return [parts componentsJoinedByString:@"/"];
++}
++
+ BOOL hd_kamui_has_app_group(void) {
+     return KamuiGroupContainer().length > 0;
+ }
+ 
+ BOOL hd_kamui_grant(NSString *target, NSString **pathOut, int64_t *handleOut, NSString **detailOut) {
+     [KamuiLock() lock];
+-    NSString *groupRoot = KamuiGroupContainer();
+-    if (!groupRoot.length) {
+-        if (detailOut) *detailOut = @"App Group entitlement отсутствует или контейнер группы недоступен";
+-        [KamuiLock() unlock];
+-        return NO;
+-    }
+-
+-    NSString *library = [groupRoot stringByAppendingPathComponent:@"Library"];
+-    NSString *caches = [library stringByAppendingPathComponent:@"Caches"];
+-    NSString *backup = [library stringByAppendingPathComponent:@"Caches.shenwall-backup"];
+-    NSFileManager *fm = NSFileManager.defaultManager;
+-    [fm createDirectoryAtPath:library withIntermediateDirectories:YES attributes:nil error:nil];
+-    if (!KamuiRestoreCaches(caches, backup)) {
+-        if (detailOut) *detailOut = @"не удалось восстановить исходный App Group Library/Caches";
+-        [KamuiLock() unlock];
+-        return NO;
+-    }
+-    if ([fm fileExistsAtPath:caches]) {
+-        NSError *moveError = nil;
+-        if (![fm moveItemAtPath:caches toPath:backup error:&moveError]) {
+-            if (detailOut) *detailOut = [NSString stringWithFormat:@"не удалось сохранить Caches: %@", moveError.localizedDescription];
+-            [KamuiLock() unlock];
+-            return NO;
+-        }
+-    }
+-    unlink(caches.fileSystemRepresentation);
+-    if (symlink(target.fileSystemRepresentation, caches.fileSystemRepresentation) != 0) {
+-        [fm moveItemAtPath:backup toPath:caches error:nil];
+-        if (detailOut) *detailOut = [NSString stringWithFormat:@"symlink Caches -> target завершился errno=%d", errno];
++    if (!target.length) {
+         [KamuiLock() unlock];
+         return NO;
+     }
+@@ -119,90 +128,197 @@
+     void *mcm = dlopen("/usr/lib/system/libsystem_containermanager.dylib", RTLD_NOW | RTLD_LOCAL);
+     KAMUICreateQuery create = (KAMUICreateQuery)dlsym(mcm, "container_query_create");
+     KAMUISetU64 setClass = (KAMUISetU64)dlsym(mcm, "container_query_set_class");
++    KAMUISetObject setIDs = (KAMUISetObject)dlsym(mcm, "container_query_set_identifiers");
+     KAMUISetObject setGroup = (KAMUISetObject)dlsym(mcm, "container_query_set_group_identifiers");
+     KAMUISetU64 setFlags = (KAMUISetU64)dlsym(mcm, "container_query_operation_set_flags");
+     if (!setFlags) setFlags = (KAMUISetU64)dlsym(mcm, "container_query_set_flags");
+     KAMUISetU64 setPart = (KAMUISetU64)dlsym(mcm, "container_query_operation_set_part");
+     if (!setPart) setPart = (KAMUISetU64)dlsym(mcm, "container_query_set_part");
++    KAMUISetCString setDomain = (KAMUISetCString)dlsym(mcm, "container_query_operation_set_part_domain");
++    if (!setDomain) setDomain = (KAMUISetCString)dlsym(mcm, "container_query_set_part_domain");
+     KAMUIGetResult getResult = (KAMUIGetResult)dlsym(mcm, "container_query_get_single_result");
+     KAMUICopyToken copyToken = (KAMUICopyToken)dlsym(mcm, "container_copy_sandbox_token");
++    KAMUIGetPath getPath = (KAMUIGetPath)dlsym(mcm, "container_object_get_path");
+     KAMUIFreeQuery freeQuery = (KAMUIFreeQuery)dlsym(mcm, "container_query_free");
+     KAMUIStringCreate makeString = (KAMUIStringCreate)dlsym(RTLD_DEFAULT, "xpc_string_create");
+     KAMUIXPCRelease releaseXPC = (KAMUIXPCRelease)dlsym(RTLD_DEFAULT, "xpc_release");
+-    if (!mcm || !create || !setClass || !setGroup || !setFlags || !setPart || !getResult || !copyToken || !freeQuery || !makeString || !releaseXPC) {
+-        KamuiRestoreCaches(caches, backup);
+-        if (detailOut) *detailOut = @"не удалось загрузить необходимые символы MCM/XPC для class-7";
++    KAMUIGetError getError = (KAMUIGetError)dlsym(mcm, "container_query_get_last_error");
++    KAMUIErrorMessage errorMessage = (KAMUIErrorMessage)dlsym(mcm, "container_error_get_message");
++    KAMUIErrorPosix errorPosix = (KAMUIErrorPosix)dlsym(mcm, "container_error_get_posix_errno");
++    if (!mcm || !create || !setClass || !setGroup || !setFlags || !setPart || !getResult ||
++        !copyToken || !freeQuery || !makeString || !releaseXPC) {
++        if (detailOut) *detailOut = @"не удалось загрузить необходимые символы MCM/XPC";
+         [KamuiLock() unlock];
+         return NO;
+     }
+ 
+-    NSString *groupID = nil;
+-    // Foundation does not expose the entitlement identifier from its URL; ask SecTask again.
+-    void *security = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_NOW | RTLD_LOCAL);
+-    typedef CFTypeRef (*CreateTask)(CFAllocatorRef);
+-    typedef CFTypeRef (*CopyEntitlement)(CFTypeRef, CFStringRef, CFErrorRef *);
+-    CreateTask createTask = (CreateTask)dlsym(security ?: RTLD_DEFAULT, "SecTaskCreateFromSelf");
+-    CopyEntitlement copyEntitlement = (CopyEntitlement)dlsym(security ?: RTLD_DEFAULT, "SecTaskCopyValueForEntitlement");
+-    CFTypeRef task = createTask ? createTask(kCFAllocatorDefault) : NULL;
+-    CFTypeRef groupList = (task && copyEntitlement) ? copyEntitlement(task, CFSTR("com.apple.security.application-groups"), NULL) : NULL;
+-    if (groupList && CFGetTypeID(groupList) == CFArrayGetTypeID()) {
+-        CFArrayRef groups = (CFArrayRef)groupList;
+-        for (CFIndex i = 0; i < CFArrayGetCount(groups); i++) {
+-            CFTypeRef item = CFArrayGetValueAtIndex(groups, i);
+-            if (item && CFGetTypeID(item) == CFStringGetTypeID()) {
+-                NSString *candidate = (__bridge NSString *)item;
+-                NSURL *url = [fm containerURLForSecurityApplicationGroupIdentifier:candidate];
+-                if ([url.path isEqualToString:groupRoot]) { groupID = candidate; break; }
+-            }
++    NSString *(^runQuery)(uint64_t, NSString *, BOOL, uint64_t, NSString *, uint64_t, NSString *, NSString *, int64_t *, NSString **) =
++    ^NSString *(uint64_t cls, NSString *ident, BOOL isGroup, uint64_t part, NSString *domain, uint64_t flags,
++                NSString *label, NSString *fallbackPath, int64_t *handlePtr, NSString **detailPtr) {
++        void *query = create();
++        if (!query) {
++            if (detailPtr) *detailPtr = [NSString stringWithFormat:@"%@: не удалось создать MCM query", label];
++            return nil;
+         }
+-    }
+-    if (groupList) CFRelease(groupList);
+-    if (task) CFRelease(task);
++        xpc_object_t xpcID = ident.length ? makeString(ident.UTF8String) : NULL;
++        setClass(query, cls);
++        if (xpcID) {
++            if (isGroup) setGroup(query, xpcID);
++            else if (setIDs) setIDs(query, xpcID);
++            else setGroup(query, xpcID);
++        }
++        setPart(query, part);
++        if (domain.length && setDomain) setDomain(query, domain.UTF8String);
++        setFlags(query, flags);
++        if (xpcID) releaseXPC(xpcID);
+ 
+-    void *query = create();
+-    xpc_object_t xpcGroup = groupID.length ? makeString(groupID.UTF8String) : NULL;
+-    if (query && xpcGroup) {
+-        setClass(query, 7);
+-        setGroup(query, xpcGroup);
+-        setPart(query, 3);
+-        setFlags(query, 0x8100000000ULL);
+-        if (releaseXPC) releaseXPC(xpcGroup);
+         void *result = getResult(query);
+         char *token = result ? copyToken(result) : NULL;
+         int64_t handle = token ? sandbox_extension_consume(token) : -1;
+         NSString *resultPath = nil;
+-        if (result) {
+-            KAMUIGetPath getPath = (KAMUIGetPath)dlsym(mcm, "container_object_get_path");
+-            const char *p = getPath ? getPath(result) : NULL;
++        if (result && getPath) {
++            const char *p = getPath(result);
+             if (p) resultPath = [NSString stringWithUTF8String:p];
+         }
++        int posix = 0;
++        const char *errorText = NULL;
++        if (!result && getError) {
++            void *error = getError(query);
++            if (error && errorMessage) errorText = errorMessage(error);
++            if (error && errorPosix) posix = errorPosix(error);
++        }
++        BOOL hadToken = token != NULL;
+         if (token) free(token);
+         freeQuery(query);
++
++        NSString *detail = [NSString stringWithFormat:@"%@: cls=%llu part=%llu flags=0x%llx result=%@ token=%@ consume=%lld path=%@",
++                            label, (unsigned long long)cls, (unsigned long long)part, (unsigned long long)flags,
++                            result ? @"YES" : @"NO", hadToken ? @"YES" : @"NO", (long long)handle, resultPath ?: @"(null)"];
++        if (!result && errorText) {
++            detail = [detail stringByAppendingFormat:@" mcm_posix=%d msg=%s", posix, errorText];
++        }
++        hd_log_line([@"Class-7/AppGroup " stringByAppendingString:detail]);
++        if (detailPtr) *detailPtr = detail;
+         if (handle >= 0) {
+-            if (pathOut) *pathOut = caches;
++            if (handlePtr) *handlePtr = handle;
++            return resultPath.length ? resultPath : (fallbackPath ?: target);
++        }
++        return nil;
++    };
++
++    NSString *groupRoot = KamuiGroupContainer();
++    NSString *lastDetail = nil;
++
++    // 1. Keep the working class-7 part-directory symlink route first.
++    if (groupRoot.length) {
++        NSString *gid = KamuiGroupIdentifier(groupRoot);
++        NSString *library = [groupRoot stringByAppendingPathComponent:@"Library"];
++        NSString *caches = [library stringByAppendingPathComponent:@"Caches"];
++        NSString *backup = [library stringByAppendingPathComponent:@"Caches.shenwall-backup"];
++        NSFileManager *fm = NSFileManager.defaultManager;
++        [fm createDirectoryAtPath:library withIntermediateDirectories:YES attributes:nil error:nil];
++        if (gid.length && KamuiRestoreCaches(caches, backup)) {
++            BOOL ready = YES;
++            if ([fm fileExistsAtPath:caches]) {
++                NSError *moveError = nil;
++                if (![fm moveItemAtPath:caches toPath:backup error:&moveError]) {
++                    lastDetail = [NSString stringWithFormat:@"class7-symlink: не удалось сохранить Caches: %@", moveError.localizedDescription];
++                    ready = NO;
++                }
++            }
++            if (ready) {
++                unlink(caches.fileSystemRepresentation);
++                if (symlink(target.fileSystemRepresentation, caches.fileSystemRepresentation) != 0) {
++                    [fm moveItemAtPath:backup toPath:caches error:nil];
++                    lastDetail = [NSString stringWithFormat:@"class7-symlink: symlink Caches -> target завершился errno=%d", errno];
++                    ready = NO;
++                }
++            }
++            if (ready) {
++                const uint64_t flagsOrder[2] = { 0x8100000000ULL, 0x0800000000ULL };
++                for (int i = 0; i < 2; i++) {
++                    int64_t handle = -1;
++                    NSString *detail = nil;
++                    NSString *path = runQuery(7, gid, YES, 3, @"", flagsOrder[i],
++                                              [NSString stringWithFormat:@"class7-symlink/%@ flags=0x%llx", gid, (unsigned long long)flagsOrder[i]],
++                                              caches, &handle, &detail);
++                    lastDetail = detail;
++                    if (path.length && handle >= 0) {
++                        if (pathOut) *pathOut = caches;
++                        if (handleOut) *handleOut = handle;
++                        if (detailOut) *detailOut = detail;
++                        return YES;
++                    }
++                }
++                KamuiRestoreCaches(caches, backup);
++            }
++        } else {
++            lastDetail = @"class7-symlink: App Group Library/Caches недоступен";
++        }
++    } else {
++        lastDetail = @"class7-symlink: App Group entitlement отсутствует";
++    }
++
++    // 2. Class-13 part-domain traversal (Swiss Knife class13-traversal).
++    if (setDomain && target.isAbsolutePath) {
++        NSString *domain = [KamuiDots(12) stringByAppendingString:target];
++        int64_t handle = -1;
++        NSString *detail = nil;
++        NSString *path = runQuery(13, @"systemgroup.com.apple.mobilegestaltcache", YES, 3, domain, 0x8100000000ULL,
++                                  @"class13-traversal", target, &handle, &detail);
++        lastDetail = detail;
++        if (path.length && handle >= 0) {
++            if (pathOut) *pathOut = path;
+             if (handleOut) *handleOut = handle;
+-            if (detailOut) *detailOut = [NSString stringWithFormat:@"class7-symlink token принят; MCM path=%@", resultPath ?: @"(нет)"];
+-            // Keep Caches symlink installed and lock held until hd_kamui_end.
++            if (detailOut) *detailOut = detail;
+             return YES;
+         }
+-        KamuiRestoreCaches(caches, backup);
+-        if (detailOut) *detailOut = [NSString stringWithFormat:@"class7 вернул результат без токена (consume=%lld)", (long long)handle];
+-    } else {
+-        if (xpcGroup && releaseXPC) releaseXPC(xpcGroup);
+-        if (query) freeQuery(query);
+-        KamuiRestoreCaches(caches, backup);
+-        if (detailOut) *detailOut = groupID.length ? @"не удалось создать MCM query" : @"App Group entitlement не прочитан";
+     }
++
++    // 3. Class-13 direct query (Swiss Knife class13-direct).
++    {
++        int64_t handle = -1;
++        NSString *detail = nil;
++        NSString *path = runQuery(13, @"systemgroup.com.apple.mobilegestaltcache", YES, 3, @"", 0x8100000000ULL,
++                                  @"class13-direct", target, &handle, &detail);
++        lastDetail = detail;
++        if (path.length && handle >= 0) {
++            if (pathOut) *pathOut = path;
++            if (handleOut) *handleOut = handle;
++            if (detailOut) *detailOut = detail;
++            return YES;
++        }
++    }
++
++    // 4. Class-12 geod part-domain traversal (Swiss Knife class12-geod-traversal).
++    if (setDomain && target.isAbsolutePath) {
++        NSString *domain = [KamuiDots(12) stringByAppendingString:target];
++        int64_t handle = -1;
++        NSString *detail = nil;
++        NSString *path = runQuery(12, @"com.apple.geod", NO, 3, domain, 0x8100000000ULL,
++                                  @"class12-geod-traversal", target, &handle, &detail);
++        lastDetail = detail;
++        if (path.length && handle >= 0) {
++            if (pathOut) *pathOut = path;
++            if (handleOut) *handleOut = handle;
++            if (detailOut) *detailOut = detail;
++            return YES;
++        }
++    }
++
++    if (detailOut) *detailOut = lastDetail ?: @"class-7/class-13/class-12 access failed";
+     [KamuiLock() unlock];
+     return NO;
+ }
+ 
+ void hd_kamui_end(int64_t handle) {
+     NSString *groupRoot = KamuiGroupContainer();
+-    NSString *library = [groupRoot stringByAppendingPathComponent:@"Library"];
+-    NSString *caches = [library stringByAppendingPathComponent:@"Caches"];
+-    NSString *backup = [library stringByAppendingPathComponent:@"Caches.shenwall-backup"];
+-    KamuiRestoreCaches(caches, backup);
+-    sandbox_extension_release(handle);
++    if (groupRoot.length) {
++        NSString *library = [groupRoot stringByAppendingPathComponent:@"Library"];
++        NSString *caches = [library stringByAppendingPathComponent:@"Caches"];
++        NSString *backup = [library stringByAppendingPathComponent:@"Caches.shenwall-backup"];
++        KamuiRestoreCaches(caches, backup);
++    }
++    if (handle >= 0) sandbox_extension_release(handle);
+     [KamuiLock() unlock];
+ }

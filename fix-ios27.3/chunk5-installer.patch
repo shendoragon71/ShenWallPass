@@ -1,0 +1,49 @@
+--- a/ShenWall/PasscodeThemeInstaller.swift	2026-12-14 22:03:11.000000000 +0000
++++ b/ShenWall/PasscodeThemeInstaller.swift	2026-12-16 10:28:18.717745062 +0000
+@@ -221,9 +221,13 @@
+                     guard let entry = entries.first(where: { $0.target == file.target && $0.filename == file.filename }) else {
+                         throw PasscodeThemeInstallerError.invalidBackup
+                     }
+-                    // Overwrite only existing files in TelephonyUI cache (matches Swiss Knife behavior)
+-                    guard entry.originalDigest != nil else { continue }
+-                    try ensureMatchesExpectedOriginal(file, entry: entry, at: destination)
++                    // Write every planned asset, including localized variants the
++                    // device cache does not contain yet (same as AirCard).
++                    if entry.originalDigest != nil {
++                        try ensureMatchesExpectedOriginal(file, entry: entry, at: destination)
++                    } else if case .regular = try fileKind(at: destination) {
++                        throw PasscodeThemeInstallerError.fileConflict(file.target + "/" + file.filename)
++                    }
+                     guard let sourceData = try readRegularFile(at: file.sourceURL, maxBytes: maxAssetBytes),
+                           digest(sourceData) == file.digest else {
+                         throw PasscodeThemeInstallerError.unsafeAsset
+@@ -470,7 +474,6 @@
+         }
+ 
+         for entry in transaction.entries {
+-            guard entry.originalDigest != nil else { continue }
+             let url = try targetFile(target: entry.target, filename: entry.filename, resolvedDirs: targetDirs)
+             grantFileIfSystem(url, cacheRoot: cacheRoot)
+             let current = try currentDigest(at: url)
+@@ -488,11 +491,20 @@
+         transaction.state = .restoring
+         try save(transaction, in: transactionDirectory)
+         for entry in transaction.entries {
+-            guard entry.originalDigest != nil else { continue }
+             let url = try targetFile(target: entry.target, filename: entry.filename, resolvedDirs: targetDirs)
+             grantFileIfSystem(url, cacheRoot: cacheRoot)
+             if try originalStateMatches(entry, at: url) { continue }
+ 
++            if entry.originalDigest == nil {
++                // The theme created this file; restore removes it.
++                if case .regular = try fileKind(at: url) {
++                    try FileManager.default.removeItem(at: url)
++                } else if try currentDigest(at: url) != nil {
++                    throw PasscodeThemeInstallerError.fileConflict(entry.target + "/" + entry.filename)
++                }
++                continue
++            }
++
+             if let backupFilename = entry.backupFilename, let expectedDigest = entry.originalDigest {
+                 guard validBackupFilename(backupFilename),
+                       let originalPermissions = entry.originalPermissions,

@@ -1,0 +1,207 @@
+--- a/ShenWall/Hotd0gShim.m
++++ b/ShenWall/Hotd0gShim.m
+@@ -414,11 +551,11 @@
+         if (error) xerr = [NSString stringWithFormat:@"%@ %ld", error.domain, (long)error.code];
+         dispatch_semaphore_signal(sem);
+     }];
+-    if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC)) != 0) {
+-        L(@"  resolveBookmarkData -> NO REPLY within 8s");
++    if (!HDWaitSemaphore(sem, 8)) {
++        L(@"  resolveBookmarkData -> %@", gConnectionDown ? @"connection lost" : @"NO REPLY within 8s");
+         return @{ @"ok": @NO, @"stage": @"timeout", @"tokenClass": @"none",
+                   @"tokenBytes": @0, @"handle": @(-1), @"before": before, @"after": before,
+-                  @"error": @"no reply within 8s" };
++                  @"error": gConnectionDown ? @"connection lost" : @"no reply within 8s" };
+     }
+     L(@"  resolveBookmarkData -> wrapper=%@ url=%@ scope=%luB error=%@",
+       wrapperClass ?: @"nil", resolved ?: @"nil", (unsigned long)scope.length, xerr ?: @"none");
+@@ -510,9 +647,9 @@
+                       e.localizedDescription ?: @""];
+         dispatch_semaphore_signal(sem);
+     }];
+-    if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW,
+-            (int64_t)(timeout * NSEC_PER_SEC))) != 0) {
+-        if (outErr) *outErr = [NSString stringWithFormat:@"no reply within %.2fs", timeout];
++    if (!HDWaitSemaphore(sem, timeout)) {
++        if (outErr) *outErr = gConnectionDown ? @"connection lost"
++            : [NSString stringWithFormat:@"no reply within %.2fs", timeout];
+         return NO;
+     }
+     if (outURL) *outURL = url;
+@@ -857,6 +994,13 @@
+               @"elapsed": @(el), @"categories": catsOut, @"paths": completed };
+ }
+ 
++NSArray *hd_inode_sweep_paths(unsigned long long maxInodes, double seconds) {
++    NSArray *cached = SweepSnapshot();
++    if (cached.count) return cached;
++    NSDictionary *sweep = hd_inode_sweep(maxInodes, seconds);
++    return sweep[@"paths"] ?: @[];
++}
++
+ static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain) {
+     static NSData *bm; static NSString *blob, *dom;
+     static dispatch_once_t once;
+@@ -945,7 +1089,10 @@
+ static unsigned long long ResolveInodeByWalk(NSString *path);
+ 
+ NSDictionary *hd_fid_grant(NSString *path) {
+-    if (!gProxy) hd_connect();
++    NSDictionary *conn = HDEnsureConnected();
++    if (![conn[@"ok"] boolValue])
++        return @{ @"ok": @NO, @"path": path, @"stage": @"connect",
++                  @"detail": conn[@"error"] ?: @"connect failed" };
+     NSDictionary<NSString *, NSNumber *> *map = BuildInoMap();
+     NSNumber *ino = map[path];
+     if (!ino) {
+@@ -1111,9 +1258,8 @@
+         replyError = e;
+         dispatch_semaphore_signal(sem);
+     }];
+-    if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW,
+-            (int64_t)(timeout * NSEC_PER_SEC))) != 0)
+-        return @{ @"label": label, @"state": @"timeout" };
++    if (!HDWaitSemaphore(sem, timeout))
++        return @{ @"label": label, @"state": gConnectionDown ? @"connection-lost" : @"timeout" };
+ 
+     NSData *scope = nil, *promiseScope = nil, *originalScope = nil;
+     NSString *url = nil, *promiseURL = nil, *originalURL = nil;
+@@ -1228,7 +1374,8 @@
+     NSString *mediaRoot = @"/private/var/mobile/Media";
+     NSString *containersRoot = @"/private/var/mobile/Containers";
+     NSString *canonical = NormalizedPrivatePath([path stringByStandardizingPath]);
+-    if (!gProxy) hd_connect();
++    NSDictionary *conn = HDEnsureConnected();
++    if (![conn[@"ok"] boolValue]) return @{ @"ok": @NO, @"error": conn[@"error"] ?: @"connect failed" };
+     NSData *carrier = nil;
+     NSString *blob = nil, *domain = nil;
+     if (!FPCarrier(&carrier, &blob, &domain)) return @{ @"ok": @NO, @"error": @"no carrier" };
+@@ -1296,11 +1443,9 @@
+ }
+ 
+ NSDictionary *hd_probe_passthm(void) {
+-    if (!gProxy) {
+-        NSDictionary *conn = hd_connect();
+-        if (![conn[@"ok"] boolValue]) {
+-            return @{ @"ok": @NO, @"error": conn[@"error"] ?: @"XPC connect failed" };
+-        }
++    NSDictionary *conn = HDEnsureConnected();
++    if (![conn[@"ok"] boolValue]) {
++        return @{ @"ok": @NO, @"error": conn[@"error"] ?: @"XPC connect failed" };
+     }
+     NSString *dir = FindTelephonyUICacheDir();
+     if (!dir) {
+@@ -1324,8 +1469,8 @@
+     if (!digitPNGs.count) {
+         return @{ @"ok": @NO, @"error": @"Не переданы изображения цифр для passthm" };
+     }
+-    if (!gProxy) {
+-        NSDictionary *conn = hd_connect();
++    {
++        NSDictionary *conn = HDEnsureConnected();
+         if (![conn[@"ok"] boolValue]) {
+             return @{ @"ok": @NO, @"error": conn[@"error"] ?: @"Ошибка XPC-подключения hotd0g" };
+         }
+@@ -1382,7 +1527,8 @@
+ }
+ 
+ NSDictionary *hd_reset_passthm(void) {
+-    if (!gProxy) hd_connect();
++    NSDictionary *conn = HDEnsureConnected();
++    if (![conn[@"ok"] boolValue]) return @{ @"ok": @NO, @"error": conn[@"error"] ?: @"connect failed" };
+     NSString *telephonyDir = FindTelephonyUICacheDir();
+     if (!telephonyDir) {
+         return @{ @"ok": @NO, @"error": @"TelephonyUI не найден" };
+--- a/ShenWall/Hotd0gWallpaperEngine.swift
++++ b/ShenWall/Hotd0gWallpaperEngine.swift
+@@ -18,7 +18,17 @@
+ 
+         switch choice {
+         case .class7AppGroup:
++            // Apple patched the Class-7 App Group symlink path in iOS 27.3 (24C65).
++            if ProcessInfo.processInfo.isOperatingSystemAtLeast(
++                OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0)) {
++                hd_log_line("Class-7: iOS 27.3 and newer include Apple's patch for the Class-7 App Group access path; this route cannot work on this device.")
++                return EngineProbe(
++                    status: .initializationFailed(String(localized: "engine_class7_patched")),
++                    serviceConnected: false
++                )
++            }
+             guard hd_kamui_has_app_group() else {
++                hd_log_line("Class-7: no signed App Group entitlement was found.")
+                 return EngineProbe(status: .needsSystemCapability, serviceConnected: false)
+             }
+             guard let candidate = Self.findClass7Candidate() else {
+@@ -40,7 +50,7 @@
+                 }
+                 return EngineProbe(status: .initializationFailed(detail), serviceConnected: false)
+             }
+-            store = Self.findWritableStore()
++            store = Self.findWritableStore(connected: true)
+             return EngineProbe(status: store == nil ? .needsSystemCapability : .readyForAttempt, serviceConnected: true)
+         }
+     }
+@@ -95,39 +105,56 @@
+                      "/private/var/containers/Data/System",
+                      "/private/var/mobile/Containers/Data/InternalDaemon",
+                      "/private/var/mobile/Containers/Data/PluginKitPlugin"]
+-        let sweep = asDict(hd_inode_sweep(1_200_000, 10))
+-        let entries = sweep["paths"] as? [[String: Any]] ?? []
++        // Reuse the inode sweep from the first probe instead of scanning again.
++        let paths = (hd_inode_sweep_paths(1_200_000, 10) as? [[String: Any]]) ?? []
+         var candidates = Set<String>()
+-        for entry in entries {
++        for entry in paths {
+             guard let path = entry["path"] as? String else { continue }
+             for root in roots where path.hasPrefix(root + "/") {
+                 let suffix = path.dropFirst(root.count + 1)
+                 if !suffix.isEmpty && !suffix.contains("/") { candidates.insert(path) }
+             }
+         }
++        // The PosterBoard store also lives under the user Library on some builds.
++        if FileManager.default.fileExists(atPath: "/private/var/mobile/Library/Application Support/PRBPosterExtensionDataStore") {
++            candidates.insert("/private/var/mobile")
++        }
+         let ordered = candidates.sorted { a, b in
+             let left = a.contains("/Containers/Data/Application/")
+             let right = b.contains("/Containers/Data/Application/")
+             return left == right ? a < b : left
+         }
++        var grantFailures: [String] = []
++        var granted = 0
+         for candidate in ordered.prefix(500) {
+             var link: NSString?
+             var detail: NSString?
+             var handle: Int64 = -1
+-            guard hd_kamui_grant(candidate, &link, &handle, &detail) else { continue }
++            guard hd_kamui_grant(candidate, &link, &handle, &detail) else {
++                if grantFailures.count < 4 {
++                    grantFailures.append("\(candidate): \(detail as String? ?? "grant failed")")
++                }
++                continue
++            }
++            granted += 1
+             defer { hd_kamui_end(handle) }
+             guard let path = link as String? else { continue }
+             let root = URL(fileURLWithPath: path).appendingPathComponent("Library/Application Support/PRBPosterExtensionDataStore")
+             guard let versions = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { continue }
+             for version in versions where !version.isEmpty && version.allSatisfy({ $0.isNumber }) {
+-                let provider = root.appendingPathComponent(version + "/Extensions/com.apple.WallpaperKit.CollectionsPoster/descriptors")
++                let extensions = root.appendingPathComponent(version + "/Extensions")
+                 var directory: ObjCBool = false
+-                if FileManager.default.fileExists(atPath: provider.path, isDirectory: &directory), directory.boolValue,
+-                   FileManager.default.isWritableFile(atPath: provider.path) {
++                if FileManager.default.fileExists(atPath: extensions.path, isDirectory: &directory), directory.boolValue,
++                   FileManager.default.isWritableFile(atPath: extensions.path) {
++                    hd_log_line("Class-7: PosterBoard store found in \(candidate) (version \(version)).")
+                     return candidate
+                 }
+             }
+         }
++        hd_log_line("Class-7: \(ordered.count) candidates from \(paths.count) swept paths, \(granted) grants succeeded, no writable PosterBoard store found.")
++        for failure in grantFailures {
++            hd_log_line("Class-7 grant failed: \(failure)")
++        }
+         return nil
+     }
+ 

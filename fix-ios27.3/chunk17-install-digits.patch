@@ -1,0 +1,17 @@
+--- a/ShenWall/PasscodeThemeInstaller.swift	2026-12-16 15:43:56.656155595 +0000
++++ b/ShenWall/PasscodeThemeInstaller.swift	2026-12-16 17:35:15.077258952 +0000
+@@ -319,11 +319,12 @@
+         }
+ 
+         let declaredTargets = Set(normalizedAssets.map(\.resolvedTarget))
+-        let supportedDigits = Set((0...9).map { String($0) } + ["*", "#"])
++        let requiredDigits = Set((0...9).map { String($0) })
+         let completeTargets = declaredTargets.filter { target in
+             let digits = Set(normalizedAssets.filter { $0.resolvedTarget == target }.map(\.asset.digit))
+-            return supportedDigits.isSubset(of: digits)
++            return requiredDigits.isSubset(of: digits)
+         }.sorted()
++        hd_log_line("Passcode apply: targets=\(declaredTargets.sorted().joined(separator: ",")) complete=\(completeTargets.joined(separator: ",")) digits=\(normalizedAssets.map { $0.asset.digit }.sorted().joined(separator: ","))")
+         guard !completeTargets.isEmpty else { throw PasscodeThemeInstallerError.incompleteTheme }
+         let skippedTargets = declaredTargets.subtracting(completeTargets).sorted()
+ 

@@ -1,0 +1,266 @@
+diff --git a/ShenWall/PasscodeThemesCore.swift b/ShenWall/PasscodeThemesCore.swift
+--- a/ShenWall/PasscodeThemesCore.swift
++++ b/ShenWall/PasscodeThemesCore.swift
+@@ -1,4 +1,5 @@
+ import Foundation
++import UIKit
+ import Combine
+ import ImageIO
+ import UniformTypeIdentifiers
+@@ -430,4 +431,254 @@
+         else { languageScore = 4 }
+         return languageScore * 2 + (asset.isBold ? 1 : 0)
+     }
+-}
+\ No newline at end of file
++}
++// MARK: - Theme catalog
++
++struct PasscodeCatalogTheme: Codable, Identifiable, Hashable, Sendable {
++    let name: String
++    let description: String?
++    let url: String
++    let preview: String?
++    let version: String?
++    var resolvedURL: URL?
++    var previewURL: URL?
++
++    var id: String { (resolvedURL?.absoluteString ?? url) + "|" + name }
++}
++
++struct PasscodeCatalogRepository: Codable, Sendable {
++    let repo_name: String?
++    let repo_author: String?
++    let themes: [PasscodeCatalogTheme]
++}
++
++@MainActor
++final class PasscodeThemeCatalog: ObservableObject {
++    static let defaultRepo = "https://raw.githubusercontent.com/neonmodder123/theme-repo/refs/heads/main/passcode-themes.json"
++
++    @Published var repoURLString: String
++    @Published private(set) var repoName = ""
++    @Published private(set) var themes: [PasscodeCatalogTheme] = []
++    @Published private(set) var isLoading = false
++    @Published var downloadingID: String?
++    @Published var message: String?
++
++    init() {
++        repoURLString = UserDefaults.standard.string(forKey: "passcodeCatalogURL") ?? Self.defaultRepo
++    }
++
++    func load() {
++        guard !isLoading else { return }
++        guard let repoURL = URL(string: repoURLString.trimmingCharacters(in: .whitespacesAndNewlines)),
++              let scheme = repoURL.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
++            message = "Укажите прямую ссылку на JSON-файл репозитория."
++            return
++        }
++        isLoading = true
++        message = nil
++        UserDefaults.standard.set(repoURL.absoluteString, forKey: "passcodeCatalogURL")
++        let base = repoURL.deletingLastPathComponent()
++        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
++            do {
++                let data = try Data(contentsOf: repoURL)
++                let decoder = JSONDecoder()
++                let repository = try decoder.decode(PasscodeCatalogRepository.self, from: data)
++                let resolved = repository.themes.map { theme -> PasscodeCatalogTheme in
++                    var item = theme
++                    item.resolvedURL = Self.resolve(theme.url, base: base)
++                    item.previewURL = theme.preview.flatMap { Self.resolve($0, base: base) }
++                    return item
++                }
++                DispatchQueue.main.async {
++                    self?.repoName = repository.repo_name ?? ""
++                    self?.themes = resolved
++                    self?.isLoading = false
++                    self?.message = resolved.isEmpty ? "В каталоге нет тем." : nil
++                }
++            } catch {
++                DispatchQueue.main.async {
++                    self?.isLoading = false
++                    self?.message = "Не удалось загрузить каталог: \(error.localizedDescription)"
++                }
++            }
++        }
++    }
++
++    func download(_ theme: PasscodeCatalogTheme) async throws -> URL {
++        guard let url = theme.resolvedURL else { throw PasscodeThemeError.unsupportedFormat }
++        let (data, response) = try await URLSession.shared.data(from: url)
++        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
++            throw URLError(.badServerResponse)
++        }
++        guard !data.isEmpty, data.count <= 128 * 1024 * 1024 else { throw PasscodeThemeError.archiveTooLarge }
++        let ext = url.pathExtension.isEmpty ? "passthm" : url.pathExtension
++        let destination = FileManager.default.temporaryDirectory
++            .appendingPathComponent("catalog-\(UUID().uuidString.lowercased())")
++            .appendingPathExtension(ext)
++        try data.write(to: destination, options: .atomic)
++        return destination
++    }
++
++    private static func resolve(_ value: String, base: URL) -> URL? {
++        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !trimmed.isEmpty else { return nil }
++        if let absolute = URL(string: trimmed), let scheme = absolute.scheme, !scheme.isEmpty { return absolute }
++        return URL(string: trimmed, relativeTo: base)?.absoluteURL
++    }
++}
++
++extension PasscodeThemeLibrary {
++    func acceptCreatedTheme(_ record: PasscodeThemeRecord) {
++        themes.insert(record, at: 0)
++        statusMessage = "Тема создана и добавлена в библиотеку."
++    }
++}
++
++// MARK: - Theme creator
++
++enum PasscodeThemeCreator {
++    struct CreatorError: LocalizedError {
++        let message: String
++        var errorDescription: String? { message }
++    }
++
++    static func create(name: String, image: UIImage, language: String, libraryRoot: URL) throws -> PasscodeThemeRecord {
++        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
++        guard !cleanName.isEmpty else { throw CreatorError(message: "Введите название темы.") }
++        guard let cgImage = image.cgImage else { throw CreatorError(message: "Не удалось прочитать изображение.") }
++        let languageCode = language.lowercased()
++        let target = PasscodeThemeParser.defaultCacheTarget
++        let id = UUID().uuidString.lowercased()
++        let fm = FileManager.default
++        let work = fm.temporaryDirectory.appendingPathComponent("theme-create-\(id)", isDirectory: true)
++        let assets = work.appendingPathComponent("assets", isDirectory: true)
++        let targetDir = assets.appendingPathComponent(target, isDirectory: true)
++        try fm.createDirectory(at: targetDir, withIntermediateDirectories: true)
++        defer { try? fm.removeItem(at: work) }
++
++        let cols = 3, rows = 4
++        let cellW = cgImage.width / cols
++        let cellH = cgImage.height / rows
++        guard cellW > 0, cellH > 0 else { throw CreatorError(message: "Слишком маленькое изображение.") }
++        let layout: [[String?]] = [["1","2","3"],["4","5","6"],["7","8","9"],[nil,"0",nil]]
++
++        for (row, rowDigits) in layout.enumerated() {
++            for (col, digit) in rowDigits.enumerated() {
++                guard let digit else { continue }
++                let rect = CGRect(x: col * cellW, y: row * cellH, width: cellW, height: cellH)
++                guard let cropped = cgImage.cropping(to: rect) else { continue }
++                let tile = UIImage(cgImage: cropped)
++                for appearance in ["white", "black"] {
++                    for bold in [false, true] {
++                        let suffix = bold ? "---\(appearance)-bold.png" : "---\(appearance).png"
++                        let filename = "\(languageCode)-\(digit)\(suffix)"
++                        let url = targetDir.appendingPathComponent(filename)
++                        guard let png = tile.pngData() else { throw CreatorError(message: "Ошибка PNG для клавиши \(digit).") }
++                        try png.write(to: url, options: .atomic)
++                    }
++                }
++            }
++        }
++
++        let archive = work.appendingPathComponent("\(safeArchiveName(cleanName)).passthm")
++        let files = try fm.enumerator(at: assets, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])?.allObjects.compactMap { $0 as? URL } ?? []
++        let entries = try files.filter { try $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true }.map { url -> (String, Data) in
++            let rootPath = assets.standardizedFileURL.path + "/"
++            let relative = String(url.standardizedFileURL.path.dropFirst(rootPath.count))
++            return (relative, try Data(contentsOf: url))
++        }.sorted { $0.0 < $1.0 }
++        try ZipStoreWriter.write(entries: entries, to: archive)
++
++        // Keep the archive inside the staging folder that the importer owns.
++        let stagingRoot = libraryRoot.appendingPathComponent(".creator-\(id)", isDirectory: true)
++        try fm.createDirectory(at: stagingRoot, withIntermediateDirectories: true)
++        let stagedArchive = stagingRoot.appendingPathComponent(archive.lastPathComponent)
++        try fm.copyItem(at: archive, to: stagedArchive)
++        defer { try? fm.removeItem(at: stagingRoot) }
++        var record = try PasscodeThemeImporter.importTheme(from: stagedArchive, into: libraryRoot)
++        record = PasscodeThemeRecord(
++            id: record.id,
++            name: cleanName,
++            sourceFilename: record.sourceFilename,
++            folderName: record.folderName,
++            importedAt: record.importedAt,
++            assets: record.assets,
++            cacheTargets: record.cacheTargets
++        )
++        // importTheme stores the record with the archive filename; rewrite manifest with the chosen name.
++        let manifest = libraryRoot.appendingPathComponent(record.folderName, isDirectory: true).appendingPathComponent("theme.json")
++        let encoder = JSONEncoder()
++        encoder.dateEncodingStrategy = .iso8601
++        try encoder.encode(record).write(to: manifest, options: .atomic)
++        return record
++    }
++
++    private static func safeArchiveName(_ value: String) -> String {
++        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " -_."))
++        let scalars = value.unicodeScalars.map { allowed.contains($0) ? Character(String($0)) : "_" }
++        let result = String(scalars).trimmingCharacters(in: .whitespacesAndNewlines)
++        return result.isEmpty ? "Theme" : result
++    }
++}
++
++enum ZipStoreWriter {
++    static func write(entries: [(String, Data)], to destination: URL) throws {
++        var output = Data()
++        var central = Data()
++        var crcTable = [UInt32](repeating: 0, count: 256)
++        for i in 0..<256 {
++            var c = UInt32(i)
++            for _ in 0..<8 { c = (c & 1) != 0 ? (0xEDB88320 ^ (c >> 1)) : (c >> 1) }
++            crcTable[i] = c
++        }
++        func crc32(_ data: Data) -> UInt32 {
++            var c: UInt32 = 0xFFFFFFFF
++            for byte in data { c = crcTable[Int((c ^ UInt32(byte)) & 0xFF)] ^ (c >> 8) }
++            return c ^ 0xFFFFFFFF
++        }
++        let (dosTime, dosDate) = dosTimestamp(Date())
++        for (name, data) in entries {
++            guard let nameData = name.data(using: .utf8) else { continue }
++            let checksum = crc32(data)
++            let offset = UInt32(output.count)
++            output.appendLE(UInt32(0x04034b50)); output.appendLE(UInt16(20)); output.appendLE(UInt16(0))
++            output.appendLE(UInt16(0)); output.appendLE(dosTime); output.appendLE(dosDate)
++            output.appendLE(checksum); output.appendLE(UInt32(data.count)); output.appendLE(UInt32(data.count))
++            output.appendLE(UInt16(nameData.count)); output.appendLE(UInt16(0)); output.append(nameData); output.append(data)
++
++            central.appendLE(UInt32(0x02014b50)); central.appendLE(UInt16(20)); central.appendLE(UInt16(20))
++            central.appendLE(UInt16(0)); central.appendLE(UInt16(0)); central.appendLE(dosTime); central.appendLE(dosDate)
++            central.appendLE(checksum); central.appendLE(UInt32(data.count)); central.appendLE(UInt32(data.count))
++            central.appendLE(UInt16(nameData.count)); central.appendLE(UInt16(0)); central.appendLE(UInt16(0))
++            central.appendLE(UInt16(0)); central.appendLE(UInt16(0)); central.appendLE(UInt32(0)); central.appendLE(offset)
++            central.append(nameData)
++        }
++        let centralOffset = UInt32(output.count)
++        output.append(central)
++        output.appendLE(UInt32(0x06054b50)); output.appendLE(UInt16(0)); output.appendLE(UInt16(0))
++        output.appendLE(UInt16(entries.count)); output.appendLE(UInt16(entries.count))
++        output.appendLE(UInt32(central.count)); output.appendLE(centralOffset); output.appendLE(UInt16(0))
++        try output.write(to: destination, options: .atomic)
++    }
++
++    private static func dosTimestamp(_ date: Date) -> (UInt16, UInt16) {
++        let c = Calendar(identifier: .gregorian).dateComponents(in: .current, from: date)
++        let year = max(1980, c.year ?? 2026)
++        let month = max(1, c.month ?? 1), day = max(1, c.day ?? 1)
++        let hour = c.hour ?? 0, minute = c.minute ?? 0, second = c.second ?? 0
++        let time = UInt16((hour << 11) | (minute << 5) | (second / 2))
++        let dateValue = UInt16(((year - 1980) << 9) | (month << 5) | day)
++        return (time, dateValue)
++    }
++}
++
++private extension Data {
++    mutating func appendLE(_ value: UInt16) {
++        var v = value.littleEndian
++        Swift.withUnsafeBytes(of: &v) { append(contentsOf: $0) }
++    }
++    mutating func appendLE(_ value: UInt32) {
++        var v = value.littleEndian
++        Swift.withUnsafeBytes(of: &v) { append(contentsOf: $0) }
++    }
++}
