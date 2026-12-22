@@ -1,0 +1,160 @@
+workflows:
+  shenwall_unsigned_ipa:
+    name: ShenWall unsigned iOS IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        BUNDLE_ID: com.severance.mobile.yuhsGW
+        XCODE_SCHEME: ShenWall
+    scripts:
+      - name: Unpack project and apply hotfix patches
+        script: |
+          set -euo pipefail
+          SOURCE_ROOT="$CM_BUILD_DIR/shenwall-src"
+          rm -rf "$SOURCE_ROOT"
+          mkdir -p "$SOURCE_ROOT"
+          unzip -q "$CM_BUILD_DIR/ShenWall-project.zip" -d "$SOURCE_ROOT" -x '__MACOSX/*'
+          cd "$SOURCE_ROOT/ShenWall-project"
+          F="$CM_BUILD_DIR/fix-ios27.3"
+          for patch_file in chunk1.patch chunk1b.patch chunk2.patch chunk3.patch chunk4.patch; do
+            if [ -f "$F/$patch_file" ]; then
+              echo "Applying $patch_file"
+              patch -p1 --batch --forward < "$F/$patch_file"
+            fi
+          done
+          rm -f ShenWall/*.orig
+          cat "$F/overlay/PasscodeThemeHotd0gAccess.part1.swift" \
+              "$F/overlay/PasscodeThemeHotd0gAccess.part2.swift" \
+              "$F/overlay/PasscodeThemeHotd0gAccess.part3.swift" \
+              > ShenWall/PasscodeThemeHotd0gAccess.swift
+          for patch_file in chunk5-installer.patch chunk6-photos-library.patch chunk7-core.patch chunk7-ops.patch chunk7-view.patch chunk8a-posterboard-search.patch chunk8b-kamui-classes.patch chunk8c-themes.patch chunk8d-kamui-logfix.patch chunk9-import-passcode.patch; do
+            echo "Applying $patch_file"
+            patch -p1 --batch --forward < "$F/$patch_file"
+          done
+          cat "$F/chunk10-wallpaper-editor.patch.b64."* > "$CM_BUILD_DIR/chunk10.patch.gz"
+          gzip -dc "$CM_BUILD_DIR/chunk10.patch.gz" > /tmp/chunk10.patch
+          patch -p1 --batch --forward < /tmp/chunk10.patch
+          python3 - "$CM_BUILD_DIR" <<'PYDECODE'
+          import base64, glob, gzip, os, sys
+          root = sys.argv[1]
+          f = os.path.join(root, "fix-ios27.3")
+
+          def save(name, raw):
+              if raw[:2] == b"\x1f\x8b":
+                  raw = gzip.decompress(raw)
+              open("/tmp/" + name + ".patch", "wb").write(raw)
+
+          for name, fname in [("chunk13", "chunk13-editor-paths.patch"), ("chunk14", "chunk14-editor-compile.patch"), ("chunk16", "chunk16-editor-log-order.patch"), ("chunk17", "chunk17-install-digits.patch"), ("chunk18", "chunk18-device-lang.patch"), ("chunk19", "chunk19-editor-preview.patch")]:
+              save(name, open(os.path.join(f, fname), "rb").read())
+          for name, fname in [("chunk12", "chunk12-editor-access.patch.b64"), ("chunk20", "chunk20-editor-simple.patch.b64")]:
+              save(name, base64.b64decode(open(os.path.join(f, fname), "rb").read()))
+          raw = open(os.path.join(f, "chunk15-passcode-log-circular.patch.b64"), "rb").read()
+          if raw[:2] == b"\x1f\x8b":
+              save("chunk15", raw)
+          else:
+              save("chunk15", base64.b64decode(raw))
+          parts = sorted(glob.glob(os.path.join(f, "chunk11-passcode-editor.patch.b64.*")))
+          save("chunk11", base64.b64decode(b"".join(open(p, "rb").read() for p in parts)))
+          for n in range(21, 30):
+              parts = sorted(glob.glob(os.path.join(f, "chunk%d.part.*" % n)))
+              data = b"".join(line.lstrip(b"#") for p in parts for line in open(p, "rb").read().splitlines())
+              save("chunk%d" % n, base64.b64decode(data))
+          parts = sorted(glob.glob(os.path.join(f, "chunk30.part.*")))
+          out = bytearray(); buf = b""
+          for p in parts:
+              for line in open(p, "rb").read().splitlines():
+                  buf += line.lstrip(b"#")
+                  if buf.endswith(b"="):
+                      raw = base64.b64decode(buf)
+                      out += gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+                      buf = b""
+          if buf:
+              raw = base64.b64decode(buf)
+              out += gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+          open("/tmp/chunk30.patch", "wb").write(bytes(out))
+          PYDECODE
+          for n in 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+            echo "Applying chunk$n"
+            patch -p1 --batch --forward < /tmp/chunk$n.patch
+          done
+          grep -q "struct AstraBackgroundView" ShenWall/ContentView.swift
+          assets="$SOURCE_ROOT/ShenWall-project/ShenWall/Assets.xcassets"
+          for icon in AppIconCrimson AppIconPurple AppIconOrange; do
+            mkdir -p "$assets/$icon.appiconset"
+            cat > "$assets/$icon.appiconset/Contents.json" <<'JSON'
+          {"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}
+          JSON
+          done
+          for preview in AppIconPreviewClassic AppIconPreviewCrimson AppIconPreviewPurple AppIconPreviewOrange; do
+            mkdir -p "$assets/$preview.imageset"
+            cat > "$assets/$preview.imageset/Contents.json" <<JSON
+          {"images":[{"filename":"$preview.png","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}
+          JSON
+          done
+          swift "$CM_BUILD_DIR/fix-ios27.3/make-app-icons.swift" "$assets"
+          rm -f ShenWall/*.orig
+      - name: Verify Xcode and project
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/shenwall-src/ShenWall-project"
+          echo "Runner architecture: $(uname -m)"
+          xcodebuild -version
+          xcodebuild -list -project ShenWall.xcodeproj -json > "$CM_BUILD_DIR/xcode-project.json"
+          python3 - "$CM_BUILD_DIR/xcode-project.json" <<'PY'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              data = json.load(stream)
+          schemes = data.get("project", {}).get("schemes", [])
+          if "ShenWall" not in schemes:
+              raise SystemExit(f"Scheme ShenWall not found; available: {schemes}")
+          print("Scheme verified: ShenWall")
+          PY
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          deployment="$(xcodebuild -project ShenWall.xcodeproj -scheme "$XCODE_SCHEME" -configuration Release -showBuildSettings | awk '/IPHONEOS_DEPLOYMENT_TARGET =/ { print $3; exit }')"
+          echo "iPhoneOS SDK: $sdk; deployment target: $deployment"
+          python3 - "$sdk" "$deployment" <<'PY'
+          import sys
+          def version(value):
+              try:
+                  return tuple(int(part) for part in value.split("."))
+              except ValueError:
+                  raise SystemExit(f"Invalid SDK/deployment version: {value}")
+          if version(sys.argv[2]) > version(sys.argv[1]):
+              raise SystemExit(f"Deployment target {sys.argv[2]} exceeds iOS SDK {sys.argv[1]}")
+          print("Deployment target is compatible with the installed SDK")
+          PY
+      - name: Archive and package the unsigned IPA
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/shenwall-src/ShenWall-project"
+          python3 scripts/validate_ipa.py bundle-id "$BUNDLE_ID"
+          archive_path="$CM_BUILD_DIR/ShenWall.xcarchive"
+          xcodebuild \
+            -project ShenWall.xcodeproj \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$archive_path" \
+            CODE_SIGNING_ALLOWED=NO \
+            "PRODUCT_BUNDLE_IDENTIFIER=$BUNDLE_ID" \
+            archive
+          app="$archive_path/Products/Applications/ShenWall.app"
+          binary="$app/ShenWall"
+          xcrun lipo "$binary" -verify_arch arm64
+          package="$CM_BUILD_DIR/ipa-package"
+          rm -rf "$package"
+          mkdir -p "$package/Payload"
+          cp -R "$app" "$package/Payload/"
+          (cd "$package" && zip -qr "$CM_BUILD_DIR/ShenWall-unsigned.ipa" Payload)
+          python3 scripts/validate_ipa.py ipa "$CM_BUILD_DIR/ShenWall-unsigned.ipa" --bundle-id "$BUNDLE_ID"
+          (cd "$CM_BUILD_DIR" && zip -q ShenWall-build.zip ShenWall-unsigned.ipa)
+          echo "Created $CM_BUILD_DIR/ShenWall-unsigned.ipa"
+
+    artifacts:
+      - $CM_BUILD_DIR/ShenWall-unsigned.ipa
+      - $CM_BUILD_DIR/ShenWall-build.zip
+      - /tmp/xcodebuild_logs/*.log
