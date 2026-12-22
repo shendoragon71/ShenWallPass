@@ -201,7 +201,28 @@ workflows:
           open("/tmp/chunk30.patch", "wb").write(raw)
           PYDECODE30
           patch -p1 --batch --forward < /tmp/chunk30.patch
+          python3 - "$CM_BUILD_DIR" <<'PYDECODE31'
+          import base64, glob, gzip, os, sys
+          root = sys.argv[1]
+          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk31.part.*")))
+          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
+          raw = base64.b64decode(data)
+          if raw[:2] == b"\x1f\x8b":
+              raw = gzip.decompress(raw)
+          open("/tmp/chunk31.patch", "wb").write(raw)
+          PYDECODE31
+          patch -p1 --batch --forward < /tmp/chunk31.patch
           assets="$CM_BUILD_DIR/shenwall-src/ShenWall-project/ShenWall/Assets.xcassets"
+          mkdir -p "$assets/AppIconClassic.appiconset"
+          cp "$assets/AppIcon.appiconset/AppIcon.png" "$assets/AppIconClassic.appiconset/AppIcon.png"
+          cat > "$assets/AppIconClassic.appiconset/Contents.json" <<'JSON'
+          {"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}
+          JSON
+          python3 "$CM_BUILD_DIR/fix-ios27.3/fetch-astra-icon.py" "$assets/AppIcon.appiconset/AppIcon.png"
+          mkdir -p "$assets/AppIconPreviewAstra.imageset"
+          cat > "$assets/AppIconPreviewAstra.imageset/Contents.json" <<'JSON'
+          {"images":[{"filename":"AppIconPreviewAstra.png","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}
+          JSON
           for icon in AppIconCrimson AppIconPurple AppIconOrange; do
             mkdir -p "$assets/$icon.appiconset"
             cat > "$assets/$icon.appiconset/Contents.json" <<'JSON'
@@ -214,7 +235,7 @@ workflows:
           {"images":[{"filename":"$preview.png","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}
           JSON
           done
-          swift "$CM_BUILD_DIR/fix-ios27.3/make-app-icons.swift" "$assets"
+          swift "$CM_BUILD_DIR/fix-ios27.3/make-app-icons.swift" "$assets" "$CM_BUILD_DIR/AstraIcon-4K.png"
           rm -f ShenWall/*.orig
       - name: Verify Xcode and project
         script: |
@@ -278,4 +299,5 @@ workflows:
     artifacts:
       - $CM_BUILD_DIR/ShenWall-unsigned.ipa
       - $CM_BUILD_DIR/ShenWall-build.zip
+      - $CM_BUILD_DIR/AstraIcon-4K.png
       - /tmp/xcodebuild_logs/*.log
