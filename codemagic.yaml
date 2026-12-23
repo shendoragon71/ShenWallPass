@@ -285,6 +285,7 @@ workflows:
           cd "$CM_BUILD_DIR/shenwall-src/ShenWall-project"
           python3 scripts/validate_ipa.py bundle-id "$BUNDLE_ID"
           archive_path="$CM_BUILD_DIR/ShenWall.xcarchive"
+          mkdir -p /tmp/xcodebuild_logs
           xcodebuild \
             -project ShenWall.xcodeproj \
             -scheme "$XCODE_SCHEME" \
@@ -293,8 +294,9 @@ workflows:
             -destination 'generic/platform=iOS' \
             -archivePath "$archive_path" \
             CODE_SIGNING_ALLOWED=NO \
+            SWIFT_COMPILATION_MODE=singlefile \
             "PRODUCT_BUNDLE_IDENTIFIER=$BUNDLE_ID" \
-            archive
+            archive 2>&1 | tee /tmp/xcodebuild_logs/archive.log
           app="$archive_path/Products/Applications/ShenWall.app"
           binary="$app/ShenWall"
           xcrun lipo "$binary" -verify_arch arm64
