@@ -2,6 +2,6 @@ name: Queue test
 on: workflow_dispatch
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
-      - run: echo ok
+      - run: uname -a && xcodebuild -version
