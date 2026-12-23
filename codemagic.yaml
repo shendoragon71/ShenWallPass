@@ -17,6 +17,10 @@ workflows:
           mkdir -p "$SOURCE_ROOT"
           unzip -q "$CM_BUILD_DIR/ShenWall-project.zip" -d "$SOURCE_ROOT" -x '__MACOSX/*'
           cd "$SOURCE_ROOT/ShenWall-project"
+          BUNDLE_ID="${SHENWALL_BUNDLE_ID:-${BUNDLE_ID:-app.eggplant8720.plum1769}}"
+          echo "Bundle ID for this build: $BUNDLE_ID"
+          if [ -n "${CM_ENV:-}" ]; then echo "BUNDLE_ID=$BUNDLE_ID" >> "$CM_ENV"; fi
+          export BUNDLE_ID
           for patch_file in chunk1.patch chunk1b.patch chunk2.patch chunk3.patch chunk4.patch; do
             if [ -f "$CM_BUILD_DIR/fix-ios27.3/$patch_file" ]; then
               echo "Applying $patch_file"
@@ -111,6 +115,15 @@ workflows:
               raise SystemExit(f"Deployment target {sys.argv[2]} exceeds iOS SDK {sys.argv[1]}")
           print("Deployment target is compatible with the installed SDK")
           PY
+      - name: Check signing configuration
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/shenwall-src/ShenWall-project"
+          python3 scripts/validate_ipa.py bundle-id "$BUNDLE_ID"
+          test -z "$(find ShenWall -name '*.entitlements' -print -quit)"
+          grep -q '<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>' ShenWall/Info.plist
+          echo "Unsigned build configuration OK for Bundle ID $BUNDLE_ID"
+          echo "No entitlement files are embedded; each signing tool adds its own profile entitlements."
       - name: Archive and package the unsigned IPA
         script: |
           set -euo pipefail
@@ -139,10 +152,13 @@ workflows:
           (cd "$package" && zip -qr "$CM_BUILD_DIR/ShenWall-unsigned.ipa" Payload)
           python3 scripts/validate_ipa.py ipa "$CM_BUILD_DIR/ShenWall-unsigned.ipa" --bundle-id "$BUNDLE_ID"
           (cd "$CM_BUILD_DIR" && zip -q ShenWall-build.zip ShenWall-unsigned.ipa)
+          cp "$CM_BUILD_DIR/codemagic.yaml" "$CM_BUILD_DIR/shenwall-src/ShenWall-project/codemagic.yaml"
+          (cd "$CM_BUILD_DIR/shenwall-src/ShenWall-project" && python3 scripts/package-source.py "$CM_BUILD_DIR/ShenWall-project-universal.zip")
           echo "Created $CM_BUILD_DIR/ShenWall-unsigned.ipa"
 
     artifacts:
       - $CM_BUILD_DIR/ShenWall-unsigned.ipa
       - $CM_BUILD_DIR/ShenWall-build.zip
+      - $CM_BUILD_DIR/ShenWall-project-universal.zip
       - $CM_BUILD_DIR/AstraIcon-4K.png
       - /tmp/xcodebuild_logs/*.log
