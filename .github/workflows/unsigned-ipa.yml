@@ -1,0 +1,174 @@
+name: Build ShenWall unsigned IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: Runner image
+        type: choice
+        required: true
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
+      bundle_id:
+        description: Bundle identifier for the unsigned IPA
+        required: false
+        default: app.eggplant8720.plum1769
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.macos_runner || 'macos-26' }}
+    timeout-minutes: 90
+    env:
+      BUNDLE_ID: ${{ inputs.bundle_id || 'app.eggplant8720.plum1769' }}
+      XCODE_SCHEME: ShenWall
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unpack project and apply hotfix patches
+        run: |
+          set -euo pipefail
+          SOURCE_ROOT="$GITHUB_WORKSPACE/build/shenwall-src"
+          rm -rf "$SOURCE_ROOT"
+          mkdir -p "$SOURCE_ROOT"
+          unzip -q "$GITHUB_WORKSPACE/ShenWall-project.zip" -d "$SOURCE_ROOT" -x '__MACOSX/*'
+          cd "$SOURCE_ROOT/ShenWall-project"
+          F="$GITHUB_WORKSPACE/fix-ios27.3"
+          for patch_file in chunk1.patch chunk1b.patch chunk2.patch chunk3.patch chunk4.patch chunk5-installer.patch chunk6-photos-library.patch chunk7-core.patch chunk7-ops.patch chunk7-view.patch chunk8a-posterboard-search.patch chunk8b-kamui-classes.patch chunk8c-themes.patch chunk8d-kamui-logfix.patch chunk9-import-passcode.patch; do
+            echo "Applying $patch_file"
+            patch -p1 --batch --forward -s < "$F/$patch_file"
+          done
+          rm -f ShenWall/*.orig
+          cat "$F/overlay/PasscodeThemeHotd0gAccess.part1.swift" \
+              "$F/overlay/PasscodeThemeHotd0gAccess.part2.swift" \
+              "$F/overlay/PasscodeThemeHotd0gAccess.part3.swift" \
+              > ShenWall/PasscodeThemeHotd0gAccess.swift
+          bash "$F/decode_apply.sh" "$GITHUB_WORKSPACE" "$PWD"
+          assets="$SOURCE_ROOT/ShenWall-project/ShenWall/Assets.xcassets"
+          mkdir -p "$assets/AppIconClassic.appiconset"
+          cp "$assets/AppIcon.appiconset/AppIcon.png" "$assets/AppIconClassic.appiconset/AppIcon.png"
+          cat > "$assets/AppIconClassic.appiconset/Contents.json" <<'JSON'
+          {"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}
+          JSON
+          python3 "$F/fetch-astra-icon.py" "$assets/AppIcon.appiconset/AppIcon.png"
+          mkdir -p "$assets/AppIconPreviewAstra.imageset"
+          cat > "$assets/AppIconPreviewAstra.imageset/Contents.json" <<'JSON'
+          {"images":[{"filename":"AppIconPreviewAstra.png","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}
+          JSON
+          for icon in AppIconCrimson AppIconPurple AppIconOrange; do
+            mkdir -p "$assets/$icon.appiconset"
+            cat > "$assets/$icon.appiconset/Contents.json" <<'JSON'
+          {"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}
+          JSON
+          done
+          for preview in AppIconPreviewClassic AppIconPreviewCrimson AppIconPreviewPurple AppIconPreviewOrange; do
+            mkdir -p "$assets/$preview.imageset"
+            cat > "$assets/$preview.imageset/Contents.json" <<JSON
+          {"images":[{"filename":"$preview.png","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}
+          JSON
+          done
+          swift "$F/make-app-icons.swift" "$assets" "$GITHUB_WORKSPACE/AstraIcon-4K.png"
+          rm -f ShenWall/*.orig
+
+      - name: Fetch Airlift library
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/build/shenwall-src/ShenWall-project"
+          LIB="ShenWall/AirliftFFI/libairlift_ffi.a"
+          mkdir -p ShenWall/AirliftFFI
+          curl -fL --retry 3 --retry-delay 2 --connect-timeout 30 -o "$LIB" "https://raw.githubusercontent.com/Mak5er/AirCard-iOS/main/AirliftFFI.xcframework/ios-arm64/libairlift_ffi.a"
+          size="$(wc -c < "$LIB" | tr -d ' ')"
+          echo "libairlift_ffi.a size: $size bytes"
+          test "$size" -ge 60000000
+          xcrun lipo -info "$LIB"
+          test -f ShenWall/AirliftFFI/include/module.modulemap
+          test -f ShenWall/AirliftFFI/include/airlift.h
+
+      - name: Verify Xcode and signing configuration
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/build/shenwall-src/ShenWall-project"
+          echo "Runner: $(uname -m)"
+          xcodebuild -version
+          xcodebuild -list -project ShenWall.xcodeproj -json > "$RUNNER_TEMP/xcode-project.json"
+          python3 - "$RUNNER_TEMP/xcode-project.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1]))
+          schemes = data.get("project", {}).get("schemes", [])
+          if "ShenWall" not in schemes:
+              raise SystemExit(f"Scheme ShenWall not found; available: {schemes}")
+          print("Scheme verified: ShenWall")
+          PY
+          python3 scripts/validate_ipa.py bundle-id "$BUNDLE_ID"
+          test -z "$(find ShenWall -name '*.entitlements' -print -quit)"
+          grep -q '<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>' ShenWall/Info.plist
+          echo "Unsigned build configuration OK for Bundle ID $BUNDLE_ID"
+
+      - name: Archive and package unsigned IPA
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/build/shenwall-src/ShenWall-project"
+          archive_path="$RUNNER_TEMP/ShenWall.xcarchive"
+          xcodebuild \
+            -project ShenWall.xcodeproj \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$archive_path" \
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_COMPILATION_MODE=singlefile \
+            "PRODUCT_BUNDLE_IDENTIFIER=$BUNDLE_ID" \
+            archive 2>&1 | tee "$RUNNER_TEMP/archive.log"
+          app="$archive_path/Products/Applications/ShenWall.app"
+          binary="$app/ShenWall"
+          xcrun lipo "$binary" -verify_arch arm64
+          package="$RUNNER_TEMP/ipa-package"
+          rm -rf "$package"
+          mkdir -p "$package/Payload"
+          cp -R "$app" "$package/Payload/"
+          (cd "$package" && zip -qr "$GITHUB_WORKSPACE/ShenWall-unsigned.ipa" Payload)
+          python3 scripts/validate_ipa.py ipa "$GITHUB_WORKSPACE/ShenWall-unsigned.ipa" --bundle-id "$BUNDLE_ID"
+          (cd "$GITHUB_WORKSPACE" && zip -q ShenWall-build.zip ShenWall-unsigned.ipa)
+          cp "$GITHUB_WORKSPACE/codemagic.yaml" codemagic.yaml
+          python3 scripts/package-source.py "$GITHUB_WORKSPACE/ShenWall-project-universal.zip"
+
+      - name: Publish download links and artifacts
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          ipa_url="$(curl -fsS -F "file=@ShenWall-unsigned.ipa" https://temp.sh/upload || true)"
+          zip_url="$(curl -fsS -F "file=@ShenWall-project-universal.zip" https://temp.sh/upload || true)"
+          echo "IPA_URL=$ipa_url" >> "$GITHUB_ENV"
+          echo "ZIP_URL=$zip_url" >> "$GITHUB_ENV"
+          echo "IPA download: $ipa_url"
+          echo "Project ZIP download: $zip_url"
+          {
+            echo "## ShenWall unsigned build"
+            echo ""
+            echo "- Bundle ID: $BUNDLE_ID"
+            echo "- IPA: $ipa_url"
+            echo "- Project ZIP: $zip_url"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShenWall-unsigned-build
+          path: |
+            ShenWall-unsigned.ipa
+            ShenWall-build.zip
+            ShenWall-project-universal.zip
+            AstraIcon-4K.png
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ShenWall-build-log
+          path: ${{ runner.temp }}/archive.log
+          if-no-files-found: ignore
