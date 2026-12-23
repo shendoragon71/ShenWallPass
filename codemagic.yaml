@@ -38,191 +38,7 @@ workflows:
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk8c-themes.patch"
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk8d-kamui-logfix.patch"
           patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk9-import-passcode.patch"
-          cat "$CM_BUILD_DIR/fix-ios27.3/chunk10-wallpaper-editor.patch.b64."* > "$CM_BUILD_DIR/chunk10.patch.gz"
-          gzip -dc "$CM_BUILD_DIR/chunk10.patch.gz" > /tmp/chunk10.patch
-          patch -p1 --batch --forward < /tmp/chunk10.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk11-passcode-editor.patch.b64.*")))
-          data = b"".join(open(path, "rb").read() for path in parts)
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk11.patch", "wb").write(raw)
-          PYDECODE
-          patch -p1 --batch --forward < /tmp/chunk11.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE12'
-          import base64, gzip, os, sys
-          root = sys.argv[1]
-          data = open(os.path.join(root, "fix-ios27.3", "chunk12-editor-access.patch.b64"), "rb").read()
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk12.patch", "wb").write(raw)
-          PYDECODE12
-          patch -p1 --batch --forward < /tmp/chunk12.patch
-          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk13-editor-paths.patch"
-          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk14-editor-compile.patch"
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE15'
-          import base64, gzip, os, sys
-          root = sys.argv[1]
-          data = open(os.path.join(root, "fix-ios27.3", "chunk15-passcode-log-circular.patch.b64"), "rb").read()
-          if data[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(data)
-          else:
-              raw = base64.b64decode(data)
-              if raw[:2] == b"\x1f\x8b":
-                  raw = gzip.decompress(raw)
-          open("/tmp/chunk15.patch", "wb").write(raw)
-          PYDECODE15
-          patch -p1 --batch --forward < /tmp/chunk15.patch
-          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk16-editor-log-order.patch"
-          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk17-install-digits.patch"
-          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk18-device-lang.patch"
-          patch -p1 --batch --forward < "$CM_BUILD_DIR/fix-ios27.3/chunk19-editor-preview.patch"
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE20'
-          import base64, gzip, os, sys
-          root = sys.argv[1]
-          data = open(os.path.join(root, "fix-ios27.3", "chunk20-editor-simple.patch.b64"), "rb").read()
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk20.patch", "wb").write(raw)
-          PYDECODE20
-          patch -p1 --batch --forward < /tmp/chunk20.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE21'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk21.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk21.patch", "wb").write(raw)
-          PYDECODE21
-          patch -p1 --batch --forward < /tmp/chunk21.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE22'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk22.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk22.patch", "wb").write(raw)
-          PYDECODE22
-          patch -p1 --batch --forward < /tmp/chunk22.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE23'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk23.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk23.patch", "wb").write(raw)
-          PYDECODE23
-          patch -p1 --batch --forward < /tmp/chunk23.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE24'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk24.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk24.patch", "wb").write(raw)
-          PYDECODE24
-          patch -p1 --batch --forward < /tmp/chunk24.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE25'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk25.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk25.patch", "wb").write(raw)
-          PYDECODE25
-          patch -p1 --batch --forward < /tmp/chunk25.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE26'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk26.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk26.patch", "wb").write(raw)
-          PYDECODE26
-          patch -p1 --batch --forward < /tmp/chunk26.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE27'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk27.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk27.patch", "wb").write(raw)
-          PYDECODE27
-          patch -p1 --batch --forward < /tmp/chunk27.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE28'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk28.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk28.patch", "wb").write(raw)
-          PYDECODE28
-          patch -p1 --batch --forward < /tmp/chunk28.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE29'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk29.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk29.patch", "wb").write(raw)
-          PYDECODE29
-          patch -p1 --batch --forward < /tmp/chunk29.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE30'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk30.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk30.patch", "wb").write(raw)
-          PYDECODE30
-          patch -p1 --batch --forward < /tmp/chunk30.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE31'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk31.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk31.patch", "wb").write(raw)
-          PYDECODE31
-          patch -p1 --batch --forward < /tmp/chunk31.patch
-          python3 - "$CM_BUILD_DIR" <<'PYDECODE32'
-          import base64, glob, gzip, os, sys
-          root = sys.argv[1]
-          parts = sorted(glob.glob(os.path.join(root, "fix-ios27.3", "chunk32.part.*")))
-          data = b"".join(line.lstrip(b"#") for path in parts for line in open(path, "rb").read().splitlines())
-          raw = base64.b64decode(data)
-          if raw[:2] == b"\x1f\x8b":
-              raw = gzip.decompress(raw)
-          open("/tmp/chunk32.patch", "wb").write(raw)
-          PYDECODE32
-          patch -p1 --batch --forward < /tmp/chunk32.patch
+          bash "$CM_BUILD_DIR/fix-ios27.3/decode_apply.sh" "$CM_BUILD_DIR" "$PWD"
           assets="$CM_BUILD_DIR/shenwall-src/ShenWall-project/ShenWall/Assets.xcassets"
           mkdir -p "$assets/AppIconClassic.appiconset"
           cp "$assets/AppIcon.appiconset/AppIcon.png" "$assets/AppIconClassic.appiconset/AppIcon.png"
@@ -248,6 +64,22 @@ workflows:
           done
           swift "$CM_BUILD_DIR/fix-ios27.3/make-app-icons.swift" "$assets" "$CM_BUILD_DIR/AstraIcon-4K.png"
           rm -f ShenWall/*.orig
+      - name: Fetch Airlift library
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/shenwall-src/ShenWall-project"
+          LIB="ShenWall/AirliftFFI/libairlift_ffi.a"
+          mkdir -p ShenWall/AirliftFFI
+          curl -fL --retry 3 --retry-delay 2 --connect-timeout 30 -o "$LIB" "https://raw.githubusercontent.com/Mak5er/AirCard-iOS/main/AirliftFFI.xcframework/ios-arm64/libairlift_ffi.a"
+          size="$(wc -c < "$LIB" | tr -d ' ')"
+          echo "libairlift_ffi.a size: $size bytes"
+          if [ "$size" -lt 60000000 ]; then
+            echo "Airlift library download is incomplete"
+            exit 1
+          fi
+          xcrun lipo -info "$LIB"
+          test -f ShenWall/AirliftFFI/include/module.modulemap
+          test -f ShenWall/AirliftFFI/include/airlift.h
       - name: Verify Xcode and project
         script: |
           set -euo pipefail
