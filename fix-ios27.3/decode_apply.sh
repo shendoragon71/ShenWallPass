@@ -31,7 +31,8 @@ for spec in \
   "glob:chunk39.part.*" \
   "glob:chunk40.part.*" \
   "glob:chunk41.part.*" \
-  "glob:chunk42.part.*"; do
+  "glob:chunk42.part.*" \
+  "glob:chunk43.part.*"; do
   kind="${spec%%:*}"
   pat="${spec#*:}"
   if [ "$kind" = "file" ]; then
