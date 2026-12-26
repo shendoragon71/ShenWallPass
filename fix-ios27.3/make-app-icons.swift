@@ -61,3 +61,23 @@ for (iconName, previewName, degrees) in jobs {
     writePNG(scaled(cg, side: 240), assets.appendingPathComponent("\(previewName).imageset/\(previewName).png"))
     print("Generated \(iconName)")
 }
+
+// Warm platinum: the classic red artwork desaturated and tinted a natural warm metal tone.
+let classicClamped = classicBase.clampedToExtent().cropped(to: classicBase.extent)
+let platinumDesat = CIFilter(name: "CIColorControls")!
+platinumDesat.setValue(classicClamped, forKey: kCIInputImageKey)
+platinumDesat.setValue(0.0, forKey: kCIInputSaturationKey)
+let platinumGamma = CIFilter(name: "CIGammaAdjust")!
+platinumGamma.setValue(platinumDesat.outputImage!, forKey: kCIInputImageKey)
+platinumGamma.setValue(1.0 / 1.55, forKey: "inputPower")
+let platinumTint = CIFilter(name: "CIColorMatrix")!
+platinumTint.setValue(platinumGamma.outputImage!, forKey: kCIInputImageKey)
+platinumTint.setValue(CIVector(x: 1.06, y: 0, z: 0, w: 0), forKey: "inputRVector")
+platinumTint.setValue(CIVector(x: 0, y: 1.01, z: 0, w: 0), forKey: "inputGVector")
+platinumTint.setValue(CIVector(x: 0, y: 0, z: 0.88, w: 0), forKey: "inputBVector")
+platinumTint.setValue(CIVector(x: 0, y: 0, z: 0, w: 1), forKey: "inputAVector")
+guard let platinumOutput = platinumTint.outputImage?.cropped(to: classicBase.extent),
+      let platinumCG = context.createCGImage(platinumOutput, from: classicBase.extent) else { fatalError("platinum tint failed") }
+writePNG(platinumCG, assets.appendingPathComponent("AppIconPlatinum.appiconset/AppIcon.png"))
+writePNG(scaled(platinumCG, side: 240), assets.appendingPathComponent("AppIconPreviewPlatinum.imageset/AppIconPreviewPlatinum.png"))
+print("Generated AppIconPlatinum")
