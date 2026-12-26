@@ -91,8 +91,8 @@ func recolour(_ source: CGImage, low: Double, high: Double, gamma: Double, contr
 }
 
 let monochromeJobs: [(String, String, CGImage)] = [
-    ("AppIconAsh", "AppIconPreviewAsh", recolour(classicOriginal, low: 0.06, high: 0.80, gamma: 1.0, contrast: 1.25, pivot: 0.35, tint: (1.0, 1.0, 1.0), amount: 0.0)),
-    ("AppIconPlatinum", "AppIconPreviewPlatinum", recolour(classicOriginal, low: 0.05, high: 0.72, gamma: 0.85, contrast: 1.15, pivot: 0.42, tint: (0.80, 0.88, 1.0), amount: 0.09))
+    ("AppIconAsh", "AppIconPreviewAsh", recolour(classicOriginal, low: 0.04, high: 0.70, gamma: 0.70, contrast: 1.05, pivot: 0.42, tint: (1.0, 1.0, 1.0), amount: 0.0)),
+    ("AppIconPlatinum", "AppIconPreviewPlatinum", recolour(classicOriginal, low: 0.05, high: 0.72, gamma: 0.85, contrast: 1.15, pivot: 0.42, tint: (1.0, 0.955, 0.83), amount: 0.14))
 ]
 let iconSetJSON = "{\"images\":[{\"filename\":\"AppIcon.png\",\"idiom\":\"universal\",\"platform\":\"ios\",\"size\":\"1024x1024\"}],\"info\":{\"author\":\"xcode\",\"version\":1}}"
 let fileManager = FileManager.default
