@@ -18,10 +18,16 @@ open(p, "w", encoding="utf-8").write(s)
 
 p = os.path.join(root, "ShenWall/CanvasView.swift")
 s = open(p, encoding="utf-8").read()
+old = "struct CanvasStage: View {"
+new = "@available(iOS 16.0, *)" + nl + old
+if new not in s:
+    if old not in s:
+        raise SystemExit("missing CanvasStage")
+    s = s.replace(old, new, 1)
 line = "    private var nodes: [UUID: CALayer] = [:]"
 dup = nl.join([line, line, ""])
 if dup in s:
     s = s.replace(dup, line + nl, 1)
-    open(p, "w", encoding="utf-8").write(s)
+open(p, "w", encoding="utf-8").write(s)
 
 print("Fixed studio availability and CanvasView duplicate")
