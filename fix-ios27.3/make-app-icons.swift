@@ -61,3 +61,50 @@ for (iconName, previewName, degrees) in jobs {
     writePNG(scaled(cg, side: 240), assets.appendingPathComponent("\(previewName).imageset/\(previewName).png"))
     print("Generated \(iconName)")
 }
+
+// Ash and Platinum: recolour the red artwork into greyscale metallic tones.
+func recolour(_ source: CGImage, low: Double, high: Double, gamma: Double, contrast: Double, pivot: Double, tint: (Double, Double, Double), amount: Double) -> CGImage {
+    let width = source.width
+    let height = source.height
+    var pixels = [UInt8](repeating: 0, count: width * height * 4)
+    let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    guard let ctx = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        fatalError("cannot create recolour context")
+    }
+    ctx.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+    func clamp(_ value: Double) -> Double { min(max(value, 0), 1) }
+    for index in stride(from: 0, to: pixels.count, by: 4) {
+        let r = Double(pixels[index]) / 255.0
+        let g = Double(pixels[index + 1]) / 255.0
+        let b = Double(pixels[index + 2]) / 255.0
+        var y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        y = clamp((y - low) / (high - low))
+        y = pow(y, gamma)
+        y = clamp((y - pivot) * contrast + pivot)
+        pixels[index] = UInt8((clamp((1 - amount) * y + amount * tint.0) * 255.0).rounded())
+        pixels[index + 1] = UInt8((clamp((1 - amount) * y + amount * tint.1) * 255.0).rounded())
+        pixels[index + 2] = UInt8((clamp((1 - amount) * y + amount * tint.2) * 255.0).rounded())
+        pixels[index + 3] = 255
+    }
+    guard let output = ctx.makeImage() else { fatalError("cannot render recoloured icon") }
+    return output
+}
+
+let monochromeJobs: [(String, String, CGImage)] = [
+    ("AppIconAsh", "AppIconPreviewAsh", recolour(classicOriginal, low: 0.06, high: 0.80, gamma: 1.0, contrast: 1.25, pivot: 0.35, tint: (1.0, 1.0, 1.0), amount: 0.0)),
+    ("AppIconPlatinum", "AppIconPreviewPlatinum", recolour(classicOriginal, low: 0.05, high: 0.72, gamma: 0.85, contrast: 1.15, pivot: 0.42, tint: (0.80, 0.88, 1.0), amount: 0.09))
+]
+let iconSetJSON = "{\"images\":[{\"filename\":\"AppIcon.png\",\"idiom\":\"universal\",\"platform\":\"ios\",\"size\":\"1024x1024\"}],\"info\":{\"author\":\"xcode\",\"version\":1}}"
+let fileManager = FileManager.default
+for (iconName, previewName, image) in monochromeJobs {
+    let iconDir = assets.appendingPathComponent("\(iconName).appiconset")
+    try fileManager.createDirectory(at: iconDir, withIntermediateDirectories: true)
+    try iconSetJSON.write(to: iconDir.appendingPathComponent("Contents.json"), atomically: true, encoding: .utf8)
+    writePNG(image, iconDir.appendingPathComponent("AppIcon.png"))
+    let previewDir = assets.appendingPathComponent("\(previewName).imageset")
+    try fileManager.createDirectory(at: previewDir, withIntermediateDirectories: true)
+    let previewJSON = "{\"images\":[{\"filename\":\"\(previewName).png\",\"idiom\":\"universal\",\"scale\":\"1x\"}],\"info\":{\"author\":\"xcode\",\"version\":1}}"
+    try previewJSON.write(to: previewDir.appendingPathComponent("Contents.json"), atomically: true, encoding: .utf8)
+    writePNG(scaled(image, side: 240), previewDir.appendingPathComponent("\(previewName).png"))
+    print("Generated \(iconName)")
+}
