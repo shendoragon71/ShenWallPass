@@ -21,8 +21,7 @@ dup = "    private var nodes: [UUID: CALayer] = [:]
     private var nodes: [UUID: CALayer] = [:]
 "
 if dup in s:
-    s = s.replace(dup, "    private var nodes: [UUID: CALayer] = [:]
-", 1)
+    s = s.replace(dup, "    private var nodes: [UUID: CALayer] = [:]\n", 1)
     open(p, "w", encoding="utf-8").write(s)
 
 print("Fixed studio availability and CanvasView duplicate")
