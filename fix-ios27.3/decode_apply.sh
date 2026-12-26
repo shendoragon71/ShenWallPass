@@ -37,7 +37,8 @@ for spec in \
   "glob:chunk45.part.*" \
   "glob:chunk46.part.*" \
   "glob:chunk47.part.*" \
-  "glob:chunk48.part.*"; do
+  "glob:chunk48.part.*" \
+  "glob:chunk49.part.*"; do
   kind="${spec%%:*}"
   pat="${spec#*:}"
   if [ "$kind" = "file" ]; then
@@ -65,3 +66,18 @@ PY
   echo "Applying $pat"
   patch -p1 --batch --forward < "$p"
 done
+
+ICON_SCRIPT="$ROOT/fix-ios27.3/make-ash-platinum-icons.py"
+ASSETS="$PWD/ShenWall/Assets.xcassets"
+if [ -f "$ICON_SCRIPT" ] && [ -d "$ASSETS" ]; then
+  python3 "$ICON_SCRIPT" "$ASSETS"
+  for icon in AppIconAsh AppIconPlatinum; do
+    mkdir -p "$ASSETS/$icon.appiconset"
+    printf '%s\n' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/$icon.appiconset/Contents.json"
+  done
+  for preview in AppIconPreviewAsh AppIconPreviewPlatinum; do
+    mkdir -p "$ASSETS/$preview.imageset"
+    printf '%s\n' "{\"images\":[{\"filename\":\"$preview.png\",\"idiom\":\"universal\",\"scale\":\"1x\"}],\"info\":{\"author\":\"xcode\",\"version\":1}}" > "$ASSETS/$preview.imageset/Contents.json"
+  done
+  echo "Generated Ash and Platinum app icons"
+fi
