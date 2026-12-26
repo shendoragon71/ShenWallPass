@@ -79,6 +79,7 @@ with tarfile.open(a,"r:gz") as f: f.extractall(s)
 subprocess.run([sys.executable,os.path.join(s,"apply_chunk51.py"),os.getcwd(),s],check=True)
 PY
 fi
+python3 "$PATCHDIR/fix_chunk51.py" "$PWD"
 ICON_SCRIPT="$ROOT/fix-ios27.3/make-platinum-icon.py"
 ASSETS="$PWD/ShenWall/Assets.xcassets"
 if [ -f "$ICON_SCRIPT" ] && [ -d "$ASSETS" ]; then
