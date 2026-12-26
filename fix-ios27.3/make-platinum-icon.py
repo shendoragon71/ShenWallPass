@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Generates the Ash and Platinum app icons (1024 px) and their 240 px previews.
-# Pure standard library: no external image tools are needed on the build runner.
+# Generates the Platinum app icon (1024 px) and its 240 px preview.
+# Dark brushed metal plate, silver S ribbon, sparkle. Pure standard library.
 import math
 import os
 import struct
@@ -159,42 +159,6 @@ def blend_pixel(pixels, side, x, y, color, alpha):
     pixels[index + 2] = int(pixels[index + 2] + (color[2] - pixels[index + 2]) * alpha)
 
 
-def draw_embers(pixels, side, embers):
-    for (ex, ey, er, power) in embers:
-        reach = er * 9.0
-        x0 = max(0, int(ex - reach))
-        x1 = min(side - 1, int(ex + reach))
-        y0 = max(0, int(ey - reach))
-        y1 = min(side - 1, int(ey + reach))
-        for y in range(y0, y1 + 1):
-            ddy = y - ey
-            for x in range(x0, x1 + 1):
-                ddx = x - ex
-                dist = math.sqrt(ddx * ddx + ddy * ddy)
-                if dist < er:
-                    core = 1.0 - dist / er
-                    blend_pixel(pixels, side, x, y, (255, 220, 160), min(1.0, core * 1.7) * power)
-                elif dist < reach:
-                    halo = 1.0 - (dist - er) / (reach - er)
-                    blend_pixel(pixels, side, x, y, (255, 118, 28), halo * halo * power * 0.45)
-
-
-def draw_flakes(pixels, side, flakes):
-    for (fx, fy, fr, fa) in flakes:
-        x0 = max(0, int(fx - fr))
-        x1 = min(side - 1, int(fx + fr))
-        y0 = max(0, int(fy - fr))
-        y1 = min(side - 1, int(fy + fr))
-        for y in range(y0, y1 + 1):
-            ddy = y - fy
-            for x in range(x0, x1 + 1):
-                ddx = x - fx
-                dist = math.sqrt(ddx * ddx + ddy * ddy)
-                if dist < fr:
-                    alpha = (1.0 - smoothstep(fr * 0.45, fr, dist)) * fa
-                    blend_pixel(pixels, side, x, y, (184, 186, 194), alpha)
-
-
 def draw_star(pixels, side, cx, cy, radius):
     x0 = max(0, int(cx - radius))
     x1 = min(side - 1, int(cx + radius))
@@ -204,92 +168,70 @@ def draw_star(pixels, side, cx, cy, radius):
         sy = (y - cy) / radius
         for x in range(x0, x1 + 1):
             sx = (x - cx) / radius
-            horizontal = math.exp(-(abs(sx) ** 0.55) * 3.4) * math.exp(-(sy * sy) * 70.0)
-            vertical = math.exp(-(abs(sy) ** 0.55) * 3.4) * math.exp(-(sx * sx) * 70.0)
-            glow = math.exp(-(sx * sx + sy * sy) * 9.0) * 0.35
+            horizontal = math.exp(-(abs(sx) ** 0.55) * 3.4) * math.exp(-(sy * sy) * 60.0)
+            vertical = math.exp(-(abs(sy) ** 0.55) * 3.4) * math.exp(-(sx * sx) * 60.0)
+            glow = math.exp(-(sx * sx + sy * sy) * 8.0) * 0.38
             value = horizontal + vertical + glow
             if value > 0.02:
-                blend_pixel(pixels, side, x, y, (255, 255, 252), min(0.92, value * 1.05))
+                blend_pixel(pixels, side, x, y, (255, 255, 252), min(0.94, value * 1.08))
 
 
-def render_icon(side, style):
+def render_icon(side):
     field = DistanceField(side, 0.86)
     stroke_half = side * 0.083
-    shadow_field = DistanceField(side, 0.86, offset_x=side * 0.012, offset_y=side * 0.018)
+    shadow_field = DistanceField(side, 0.86, offset_x=side * 0.016, offset_y=side * 0.022)
     pixels = bytearray(side * side * 3)
-    seed = 20261226
 
-    def rnd():
-        nonlocal seed
-        seed = (seed * 6364136223846793005 + 1442695040888963407) & 0xFFFFFFFFFFFFFFFF
-        return ((seed >> 33) % 100000) / 100000.0
-
-    embers = []
-    flakes = []
-    if style == "ash":
-        for _ in range(26):
-            embers.append((rnd() * side, side * (0.35 + rnd() * 0.65), side * (0.004 + rnd() * 0.006), 0.5 + rnd() * 0.5))
-        for _ in range(120):
-            flakes.append((rnd() * side, rnd() * side, side * (0.0025 + rnd() * 0.009), 0.12 + rnd() * 0.42))
-
-    ash_stops = [(0.0, (10, 10, 12)), (0.35, (30, 30, 35)), (0.62, (62, 62, 70)), (0.82, (38, 38, 44)), (1.0, (16, 16, 19))]
-    gold_stops = [(0.0, (150, 103, 42)), (0.25, (205, 162, 92)), (0.45, (250, 233, 196)), (0.58, (255, 252, 240)), (0.72, (236, 203, 138)), (0.88, (184, 138, 68)), (1.0, (140, 96, 40))]
+    silver_stops = [
+        (0.0, (82, 85, 90)),
+        (0.18, (148, 152, 158)),
+        (0.36, (226, 229, 233)),
+        (0.48, (248, 250, 252)),
+        (0.62, (176, 180, 186)),
+        (0.80, (118, 122, 128)),
+        (1.0, (74, 77, 82)),
+    ]
 
     for y in range(side):
         ny = y / float(side)
         row_offset = y * side * 3
         for x in range(side):
             nx = x / float(side)
-            if style == "ash":
-                base = mix((5, 5, 7), (34, 34, 40), smoothstep(0.0, 1.0, ny))
-                glow_dist = math.hypot((nx - 0.5) * 1.15, (ny - 1.02) * 1.55)
-                glow = max(0.0, 1.0 - glow_dist / 0.72)
-                base = mix(base, (255, 104, 18), 0.62 * glow * glow)
-                d = field.distance(x, y)
-                if d < stroke_half + side * 0.09:
-                    t = (d - stroke_half) / (side * 0.09)
-                    if t < 0.0:
-                        t = 0.0
-                    base = mix(base, (255, 128, 34), (1.0 - t) * (1.0 - t) * 0.55 * 0.7)
-                cover = 1.0 - smoothstep(stroke_half - 1.2, stroke_half + 1.2, d)
-                if cover > 0.0:
-                    glyph_y = min(1.0, max(0.0, (ny - 0.08) / 0.84))
-                    base = mix(base, lerp_color(ash_stops, glyph_y), cover)
-                if stroke_half - side * 0.008 < d < stroke_half + side * 0.006:
-                    rim = max(0.0, 1.0 - abs(d - stroke_half) / (side * 0.008))
-                    base = mix(base, (200, 174, 150), rim * 0.45)
-            else:
-                base = mix((236, 222, 194), (255, 253, 247), smoothstep(0.0, 1.0, ny))
-                sheen_pos = nx * 0.72 + (1.0 - ny) * 0.45
-                sheen = math.exp(-((sheen_pos - 0.78) ** 2) / 0.02)
-                base = mix(base, (255, 255, 255), 0.35 * sheen)
-                glow_dist = math.hypot(nx - 0.5, ny - 0.5)
-                base = mix(base, (255, 248, 226), 0.45 * max(0.0, 1.0 - glow_dist / 0.75))
-                sd = shadow_field.distance(x, y)
-                if sd < stroke_half + side * 0.08:
-                    shadow = 1.0 - smoothstep(stroke_half - side * 0.02, stroke_half + side * 0.08, sd)
-                    base = mix(base, (122, 92, 46), shadow * 0.30)
-                d = field.distance(x, y)
-                cover = 1.0 - smoothstep(stroke_half - 1.2, stroke_half + 1.2, d)
-                if cover > 0.0:
-                    glyph_y = min(1.0, max(0.0, (ny - 0.08) / 0.84))
-                    gold = lerp_color(gold_stops, glyph_y)
-                    across = math.hypot(nx - 0.5, ny - 0.5)
-                    gold = mix(gold, (255, 255, 250), 0.22 * max(0.0, 1.0 - across / 0.42))
-                    base = mix(base, gold, cover)
-                if stroke_half - side * 0.007 < d < stroke_half + side * 0.005:
-                    edge = max(0.0, 1.0 - abs(d - stroke_half) / (side * 0.007))
-                    base = mix(base, (255, 250, 232), edge * 0.55)
+            # Dark brushed metal plate.
+            base = mix((18, 19, 22), (42, 44, 48), smoothstep(0.0, 1.0, ny * 0.72 + nx * 0.28))
+            center_dist = math.hypot(nx - 0.5, ny - 0.46)
+            base = mix(base, (58, 60, 65), 0.32 * max(0.0, 1.0 - center_dist / 0.72))
+            edge = min(nx, 1.0 - nx, ny, 1.0 - ny)
+            base = mix((7, 8, 9), base, smoothstep(0.0, 0.045, edge))
+            grain = math.sin(y * 1.9 + math.sin(y * 0.11) * 2.2) * 0.5 + 0.5
+            grain = (grain - 0.5) * 5.0
+            base = (base[0] + grain, base[1] + grain, base[2] + grain)
+
+            sd = shadow_field.distance(x, y)
+            if sd < stroke_half + side * 0.095:
+                shadow = 1.0 - smoothstep(stroke_half - side * 0.02, stroke_half + side * 0.095, sd)
+                base = mix(base, (5, 6, 7), shadow * 0.55)
+
+            d = field.distance(x, y)
+            cover = 1.0 - smoothstep(stroke_half - 1.2, stroke_half + 1.2, d)
+            if cover > 0.0:
+                glyph_y = min(1.0, max(0.0, (ny - 0.07) / 0.86))
+                silver = lerp_color(silver_stops, glyph_y)
+                streak = math.sin(y * 2.9 + nx * 2.1) * 0.5 + 0.5
+                silver = (silver[0] + (streak - 0.5) * 14.0, silver[1] + (streak - 0.5) * 14.0, silver[2] + (streak - 0.5) * 15.0)
+                sheen = math.exp(-((nx + (1.0 - ny) - 1.04) ** 2) / 0.012)
+                silver = mix(silver, (255, 255, 255), 0.26 * sheen)
+                base = mix(base, silver, cover)
+            if stroke_half - side * 0.008 < d < stroke_half + side * 0.006:
+                rim = max(0.0, 1.0 - abs(d - stroke_half) / (side * 0.008))
+                base = mix(base, (236, 239, 243), rim * 0.55)
+
             index = row_offset + x * 3
             pixels[index] = int(base[0]) if base[0] < 255 else 255
             pixels[index + 1] = int(base[1]) if base[1] < 255 else 255
             pixels[index + 2] = int(base[2]) if base[2] < 255 else 255
 
-    if style == "ash":
-        draw_embers(pixels, side, embers)
-        draw_flakes(pixels, side, flakes)
-    else:
-        draw_star(pixels, side, side * 0.775, side * 0.215, side * 0.075)
+    draw_star(pixels, side, side * 0.775, side * 0.225, side * 0.085)
     return bytes(pixels)
 
 
@@ -316,15 +258,15 @@ def downsample(side, pixels, target):
 
 def generate(assets):
     side = 1024
-    for style, folder, preview in [("ash", "AppIconAsh", "AppIconPreviewAsh"), ("plat", "AppIconPlatinum", "AppIconPreviewPlatinum")]:
-        pixels = render_icon(side, style)
-        icon_dir = os.path.join(assets, folder + ".appiconset")
-        os.makedirs(icon_dir, exist_ok=True)
-        write_png(os.path.join(icon_dir, "AppIcon.png"), side, side, pixels)
-        preview_dir = os.path.join(assets, preview + ".imageset")
-        os.makedirs(preview_dir, exist_ok=True)
-        write_png(os.path.join(preview_dir, preview + ".png"), 240, 240, downsample(side, pixels, 240))
-        print("Generated", folder)
+    folder, preview = "AppIconPlatinum", "AppIconPreviewPlatinum"
+    pixels = render_icon(side)
+    icon_dir = os.path.join(assets, folder + ".appiconset")
+    os.makedirs(icon_dir, exist_ok=True)
+    write_png(os.path.join(icon_dir, "AppIcon.png"), side, side, pixels)
+    preview_dir = os.path.join(assets, preview + ".imageset")
+    os.makedirs(preview_dir, exist_ok=True)
+    write_png(os.path.join(preview_dir, preview + ".png"), 240, 240, downsample(side, pixels, 240))
+    print("Generated", folder)
 
 
 if __name__ == "__main__":
