@@ -30,4 +30,16 @@ if dup in s:
     s = s.replace(dup, line + nl, 1)
 open(p, "w", encoding="utf-8").write(s)
 
+p = os.path.join(root, "ShenWall/Drawing.swift")
+s = open(p, encoding="utf-8").read()
+old = "struct DrawingToolbar: View {"
+new = "@available(iOS 16.0, *)" + nl + old
+if new not in s:
+    if old not in s:
+        raise SystemExit("missing DrawingToolbar")
+    s = s.replace(old, new, 1)
+s = s.replace('Image(systemName: "checkmark").fontWeight(.semibold).frame(width: 40, height: 32)',
+              'Image(systemName: "checkmark").font(.system(size: 17, weight: .semibold)).frame(width: 40, height: 32)')
+open(p, "w", encoding="utf-8").write(s)
+
 print("Fixed studio availability and CanvasView duplicate")
