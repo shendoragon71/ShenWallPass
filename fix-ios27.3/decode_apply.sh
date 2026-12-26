@@ -1,58 +1,64 @@
 #!/bin/bash
 set -euo pipefail
-ROOT="${1:?root}"
+
+if [ "$#" -lt 2 ]; then
+  echo "Usage: decode_apply.sh <repo-root> <project-dir>"
+  exit 1
+fi
+
+ROOT="$1"
+cd "$2"
 PATCHDIR="$ROOT/fix-ios27.3"
-for spec in \
-  "glob:chunk10-wallpaper-editor.patch.b64.*" \
-  "glob:chunk11-passcode-editor.patch.b64.*" \
-  "glob:chunk12-editor-access.patch.b64" \
-  "file:chunk13-editor-paths.patch" \
-  "file:chunk14-editor-compile.patch" \
-  "glob:chunk15-passcode-log-circular.patch.b64" \
-  "file:chunk16-editor-log-order.patch" \
-  "file:chunk17-install-digits.patch" \
-  "file:chunk18-device-lang.patch" \
-  "file:chunk19-editor-preview.patch" \
-  "glob:chunk20-editor-simple.patch.b64" \
-  "glob:chunk21.part.*" \
-  "glob:chunk22.part.*" \
-  "glob:chunk23.part.*" \
-  "glob:chunk24.part.*" \
-  "glob:chunk25.part.*" \
-  "glob:chunk26.part.*" \
-  "glob:chunk27.part.*" \
-  "glob:chunk28.part.*" \
-  "glob:chunk29.part.*" \
-  "glob:chunk30.part.*" \
-  "glob:chunk31.part.*" \
-  "glob:chunk32.part.*" \
-  "glob:chunk37.part.*" \
-  "glob:chunk38.part.*" \
-  "glob:chunk39.part.*" \
-  "glob:chunk40.part.*" \
-  "glob:chunk41.part.*" \
-  "glob:chunk42.part.*" \
-  "glob:chunk43.part.*" \
-  "glob:chunk44.part.*" \
-  "glob:chunk45.part.*" \
-  "glob:chunk46.part.*" \
-  "glob:chunk47.part.*" \
-  "glob:chunk48.part.*" \
-  "glob:chunk49.part.*" \
-  "glob:chunk50.part.*"; do
-  kind="${spec%%:*}"
-  pat="${spec#*:}"
-  if [ "$kind" = "file" ]; then
-    p="$PATCHDIR/$pat"
+
+echo "Preparing patch list from $PATCHDIR"
+
+SPECS=(
+  "chunk10.patch" "chunk11.patch" "chunk12.patch" "chunk13.patch"
+  "chunk14.patch" "chunk15.patch" "chunk16.patch" "chunk17.patch"
+  "chunk18.patch" "chunk19.patch" "chunk20.patch" "chunk21.patch"
+  "chunk22.patch" "chunk23.patch" "chunk24.patch" "chunk25.patch"
+  "chunk26.patch" "chunk27.patch" "chunk28.patch" "chunk29.patch"
+  "chunk30.patch" "chunk31.patch" "chunk32.patch" "chunk33.patch"
+  "chunk34.patch" "chunk35.patch" "chunk36.patch" "chunk37.patch"
+  "chunk38.patch" "chunk39.patch" "chunk40.patch" "chunk41.patch"
+  "chunk42.patch" "chunk43.patch" "chunk44.patch" "chunk45.patch"
+  "chunk46.patch" "chunk47.patch" "chunk48.patch" "chunk49.patch"
+  "glob:chunk50.part.*"
+)
+
+for spec in "${SPECS[@]}"; do
+  if [[ "$spec" == glob:* ]]; then
+    names=($(cd "$PATCHDIR" && ls ${spec#glob:} 2>/dev/null | sort))
   else
-    out="/tmp/decode_$(printf '%s' "$pat" | tr -c 'A-Za-z0-9' '_').patch"
-    python3 - "$PATCHDIR" "$pat" "$out" <<'PY'
-import base64, glob, gzip, os, sys
-d, pat, out = sys.argv[1:4]
-paths = sorted(glob.glob(os.path.join(d, pat)))
-if not paths:
-    raise SystemExit(f"no files for {pat}")
-blob = b"".join(open(p, "rb").read() for p in paths)
+    names=("$spec")
+  fi
+  for name in "${names[@]}"; do
+    p="$PATCHDIR/$name"
+    if [ ! -f "$p" ]; then
+      echo "Missing patch $p"
+      exit 1
+    fi
+    if head -c 2 "$p" | grep -q '#!' 2>/dev/null; then
+      python3 - "$p" <<'PY'
+import base64, gzip, sys
+p = sys.argv[1]
+blob = open(p, "rb").read()
+if blob[:2] == b"\x1f\x8b":
+    raw = gzip.decompress(blob)
+else:
+    data = b"".join(line.lstrip(b"#") for p in [p] for line in open(p, "rb").read().splitlines())
+    raw = base64.b64decode(data)
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+open(p, "wb").write(raw)
+PY
+    fi
+    if head -c 2 "$p" | grep -q '#!' 2>/dev/null; then
+      python3 - "$p" <<'PY'
+import base64, gzip, sys
+out = sys.argv[1]
+p = out
+blob = open(p, "rb").read()
 if blob[:2] == b"\x1f\x8b":
     raw = gzip.decompress(blob)
 else:
@@ -62,19 +68,15 @@ else:
         raw = gzip.decompress(raw)
 open(out, "wb").write(raw)
 PY
-    p="$out"
-  fi
-  echo "Applying $pat"
-  patch -p1 --batch --forward < "$p"
+    fi
+    echo "Applying $p"
+    patch -p1 --batch --forward < "$p"
+  done
 done
 
+fi
 ICON_SCRIPT="$ROOT/fix-ios27.3/make-platinum-icon.py"
-ASSETS="$PWD/ShenWall/Assets.xcassets"
-if [ -f "$ICON_SCRIPT" ] && [ -d "$ASSETS" ]; then
-  python3 "$ICON_SCRIPT" "$ASSETS"
-  mkdir -p "$ASSETS/AppIconPlatinum.appiconset"
-  printf '%s\n' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/AppIconPlatinum.appiconset/Contents.json"
-  mkdir -p "$ASSETS/AppIconPreviewPlatinum.imageset"
-  printf '%s\n' '{"images":[{"filename":"AppIconPreviewPlatinum.png","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/AppIconPreviewPlatinum.imageset/Contents.json"
-  echo "Generated Platinum app icon"
+if [ -f "$ICON_SCRIPT" ] && [ -d "$PWD/ShenWall/Assets.xcassets" ]; then
+  python3 "$ICON_SCRIPT" "$PWD/ShenWall/Assets.xcassets"
+  echo "Prepared platinum icon assets"
 fi

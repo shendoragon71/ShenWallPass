@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# Generates the Platinum app icon (1024 px) and its 240 px preview
-# from the source artwork stored as base64 parts in assets/.
+# Builds the Platinum app icon (1024 px) and preview (240 px) from the source artwork.
 import base64
 import glob
 import hashlib
@@ -35,31 +34,27 @@ def load_source(script_dir):
     return data
 
 
-def sips_convert(src, dest, size=None):
-    cmd = ["sips", "-s", "format", "png"]
-    if size is not None:
-        cmd += ["-z", str(size), str(size)]
-    cmd += [src, "--out", dest]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
-
-
 def generate(assets):
     script_dir = os.path.dirname(os.path.abspath(__file__))
     data = load_source(script_dir)
-    tmp_dir = tempfile.mkdtemp(prefix="platinum-icon-")
+    tmp = tempfile.mkdtemp(prefix="platinum-icon-")
     try:
-        src = os.path.join(tmp_dir, "platinum-icon.jpg")
+        src = os.path.join(tmp, "platinum-icon.jpg")
         with open(src, "wb") as handle:
             handle.write(data)
         icon_dir = os.path.join(assets, "AppIconPlatinum.appiconset")
         preview_dir = os.path.join(assets, "AppIconPreviewPlatinum.imageset")
         os.makedirs(icon_dir, exist_ok=True)
         os.makedirs(preview_dir, exist_ok=True)
-        sips_convert(src, os.path.join(icon_dir, "AppIcon.png"), 1024)
-        sips_convert(src, os.path.join(preview_dir, "AppIconPreviewPlatinum.png"), 240)
+        icon = os.path.join(icon_dir, "AppIcon.png")
+        pad = os.path.join(script_dir, "pad-icon.swift")
+        subprocess.run(["swift", pad, src, icon], check=True)
+        subprocess.run(["sips", "-z", "240", "240", icon, "--out",
+                        os.path.join(preview_dir, "AppIconPreviewPlatinum.png")],
+                       check=True, stdout=subprocess.DEVNULL)
         print("Generated AppIconPlatinum")
     finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":
