@@ -24,7 +24,7 @@ def load_source(script_dir):
         raise SystemExit("platinum icon source parts missing: %d" % len(parts))
     suffix06 = open(os.path.join(assets, "platinum-icon.b64.06b"), "r", encoding="utf-8").read().strip()
     parts[6] = parts[6][:1221] + suffix06
-    parts[0] = parts[0].replace("S8J72vB+K+6atT810", "S8J72vB+K+7atT810").replace("VhLMVeM6fz/ADS0+MabsfTHT1Y", "VhLMVeM6fz/ANA0+MabsfTHT1Y")
+    parts[0] = parts[0].replace("72vB+K+6atT810", "72vB+K+7atT810").replace("VhLMVeM6fz/ADS0+MabsfTHT1Y", "VhLMVeM6fz/ANA0+MabsfTHT1Y")
     parts[4] = parts[4].replace("KwnsLCFra0gtLSAUUjoVbwdS", "KwnsLCFra0gtLSA2tILSAUUjoVbwdS")
     parts[12] = parts[12].replace("cCjpjwE8SJ8SshekxPRItEyYF", "cCjpjwE8SJ8ShekxPRItEyYF")
     blob = "".join(parts)
