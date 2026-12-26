@@ -82,13 +82,11 @@ fi
 python3 "$PATCHDIR/fix_chunk51.py" "$PWD"
 python3 "$PATCHDIR/fix_mg.py" "$PWD"
 python3 "$PATCHDIR/fix_studio2.py" "$PWD"
-ICON_SCRIPT="$ROOT/fix-ios27.3/make-platinum-icon.py"
+python3 "$PATCHDIR/fix_v26.py" "$PWD"
 ASSETS="$PWD/ShenWall/Assets.xcassets"
-if [ -f "$ICON_SCRIPT" ] && [ -d "$ASSETS" ]; then
-  python3 "$ICON_SCRIPT" "$ASSETS"
+if [ -d "$ASSETS" ]; then
   mkdir -p "$ASSETS/AppIconPlatinum.appiconset"
   printf '%s\n' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/AppIconPlatinum.appiconset/Contents.json"
   mkdir -p "$ASSETS/AppIconPreviewPlatinum.imageset"
   printf '%s\n' '{"images":[{"filename":"AppIconPreviewPlatinum.png","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/AppIconPreviewPlatinum.imageset/Contents.json"
-  echo "Generated Platinum app icon"
 fi
