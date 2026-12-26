@@ -32,4 +32,4 @@ NSGraphicsContext.restoreGraphicsState()
 guard let data = rep.representation(using: .png, properties: [:]) else {
     exit(1)
 }
-try data.write(to: URL(fileURLWithPath: args[2]))
+try? data.write(to: URL(fileURLWithPath: args[2]))
