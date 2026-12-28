@@ -83,6 +83,16 @@ python3 "$PATCHDIR/fix_chunk51.py" "$PWD"
 python3 "$PATCHDIR/fix_mg.py" "$PWD"
 python3 "$PATCHDIR/fix_studio2.py" "$PWD"
 python3 "$PATCHDIR/fix_v26.py" "$PWD"
+python3 - "$PATCHDIR" <<'PY2'
+import base64, glob, gzip, os, subprocess, sys, tempfile
+d = sys.argv[1]
+paths = sorted(glob.glob(os.path.join(d, "fix_v27.py.gz.b64.*")))
+if paths:
+    blob = "".join(open(p).read().strip().lstrip("#") for p in paths)
+    out = os.path.join(tempfile.mkdtemp(), "fix_v27.py")
+    open(out, "wb").write(gzip.decompress(base64.b64decode(blob)))
+    subprocess.run([sys.executable, out, os.getcwd()], check=True)
+PY2
 ASSETS="$PWD/ShenWall/Assets.xcassets"
 if [ -d "$ASSETS" ]; then
   mkdir -p "$ASSETS/AppIconPlatinum.appiconset"
