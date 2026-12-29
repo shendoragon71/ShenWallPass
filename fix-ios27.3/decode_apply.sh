@@ -93,10 +93,23 @@ if paths:
     open(out, "wb").write(gzip.decompress(base64.b64decode(blob)))
     subprocess.run([sys.executable, out, os.getcwd()], check=True)
 PY2
+python3 - "$PATCHDIR" "$PWD" <<'PY3'
+import base64, glob, gzip, io, os, subprocess, sys, tarfile, tempfile
+d, root = sys.argv[1:3]
+paths = sorted(glob.glob(os.path.join(d, "v28_payload.tar.gz.b64.*")))
+if paths:
+    blob = "".join(c for p in paths for c in open(p).read() if c not in "# \r\n\t")
+    t = tempfile.mkdtemp()
+    s = os.path.join(t, "payload")
+    os.makedirs(s)
+    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(base64.b64decode(blob))), mode="r:gz") as f:
+        f.extractall(s)
+    subprocess.run([sys.executable, os.path.join(s, "apply_v28.py"), root, s], check=True)
+PY3
 ASSETS="$PWD/ShenWall/Assets.xcassets"
 if [ -d "$ASSETS" ]; then
   mkdir -p "$ASSETS/AppIconPlatinum.appiconset"
   printf '%s\n' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/AppIconPlatinum.appiconset/Contents.json"
   mkdir -p "$ASSETS/AppIconPreviewPlatinum.imageset"
-  printf '%s\n' '{"images":[{"filename":"AppIconPreviewPlatinum.png","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/AppIconPreviewPlatinum.imageset/Contents.json"
+  printf '%s\n' '{"images":[{"filename":"AppIconPreviewPlatinum.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/AppIconPreviewPlatinum.imageset/Contents.json"
 fi
