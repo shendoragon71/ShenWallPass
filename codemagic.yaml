@@ -17,7 +17,7 @@ workflows:
           mkdir -p "$SOURCE_ROOT"
           unzip -q "$CM_BUILD_DIR/ShenWall-project.zip" -d "$SOURCE_ROOT" -x '__MACOSX/*'
           cd "$SOURCE_ROOT/ShenWall-project"
-          BUNDLE_ID="${SHENWALL_BUNDLE_ID:-${BUNDLE_ID:-app.shenwall.com}}"
+          BUNDLE_ID="app.shenwall.com"
           echo "Bundle ID for this build: $BUNDLE_ID"
           if [ -n "${CM_ENV:-}" ]; then echo "BUNDLE_ID=$BUNDLE_ID" >> "$CM_ENV"; fi
           export BUNDLE_ID
