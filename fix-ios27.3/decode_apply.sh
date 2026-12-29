@@ -111,5 +111,5 @@ if [ -d "$ASSETS" ]; then
   mkdir -p "$ASSETS/AppIconPlatinum.appiconset"
   printf '%s\n' '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/AppIconPlatinum.appiconset/Contents.json"
   mkdir -p "$ASSETS/AppIconPreviewPlatinum.imageset"
-  printf '%s\n' '{"images":[{"filename":"AppIconPreviewPlatinum.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/AppIconPreviewPlatinum.imageset/Contents.json"
+  printf '%s\n' '{"images":[{"filename":"AppIconPreviewPlatinum.png","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/AppIconPreviewPlatinum.imageset/Contents.json"
 fi
