@@ -102,7 +102,7 @@ if paths:
     t = tempfile.mkdtemp()
     s = os.path.join(t, "payload")
     os.makedirs(s)
-    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(base64.b64decode(blob))), mode="r:gz") as f:
+    with tarfile.open(fileobj=io.BytesIO(gzip.decompress(base64.b64decode(blob))), mode="r:") as f:
         f.extractall(s)
     subprocess.run([sys.executable, os.path.join(s, "apply_v28.py"), root, s], check=True)
 PY3
