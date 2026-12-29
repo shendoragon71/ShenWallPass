@@ -83,6 +83,7 @@ python3 "$PATCHDIR/fix_chunk51.py" "$PWD"
 python3 "$PATCHDIR/fix_mg.py" "$PWD"
 python3 "$PATCHDIR/fix_studio2.py" "$PWD"
 python3 "$PATCHDIR/fix_v26.py" "$PWD"
+python3 "$PATCHDIR/set_bundle_id.py" "$PWD"
 python3 - "$PATCHDIR" <<'PY2'
 import base64, glob, gzip, os, subprocess, sys, tempfile
 d = sys.argv[1]
