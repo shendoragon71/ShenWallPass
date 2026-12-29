@@ -98,7 +98,7 @@ import base64, glob, gzip, io, os, subprocess, sys, tarfile, tempfile
 d, root = sys.argv[1:3]
 paths = sorted(glob.glob(os.path.join(d, "v28_payload.tar.gz.b64.*")))
 if paths:
-    blob = "".join(c for p in paths for c in open(p).read() if c not in "# \r\n\t")
+    blob = "".join(c for p in paths for c in open(p).read() if c != "#" and not c.isspace())
     t = tempfile.mkdtemp()
     s = os.path.join(t, "payload")
     os.makedirs(s)
