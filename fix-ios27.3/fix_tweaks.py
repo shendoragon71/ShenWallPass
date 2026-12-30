@@ -26,6 +26,37 @@ for n in names:
         fp.write_text(fixed, encoding="utf-8")
         print(f"Cleaned {n}")
 print(f"Copied {len(names)} tweak files")
+# 1b. Fix symbol names left over from the bundled patch
+symbol_fixes = {
+    "TweakModels.swift": [
+        ("private let store = PreferenceStore.shared", "private let store = TweakPreferenceStore.shared"),
+    ],
+    "AnimationTweaksCatalog.swift": [
+        ("PreferenceCompanionWrite(", "TweakCompanionWrite("),
+        ("PreferenceSliderSpec(", "TweakSliderSpec("),
+    ],
+    "TweakListView.swift": [
+        ("struct TweakEntrysView: View {", "struct TweakGroupResult: Identifiable {\n    let id: String\n    let group: String\n    let tweaks: [TweakEntry]\n}\n\nstruct TweakListView: View {"),
+        ("TweakEntrysModel(catalog: catalog, domains: domains, mgr: mgr)", "TweakEntrysModel(catalog: catalog, domains: domains)"),
+        ("private var results: [(group: String, tweaks: [TweakEntry])] {", "private var results: [TweakGroupResult] {"),
+        ("return hits.isEmpty ? nil : (group, hits)", "return hits.isEmpty ? nil : TweakGroupResult(id: group, group: group, tweaks: hits)"),
+    ],
+    "FeatureFlagsTweaksView.swift": [
+        ("struct FeatureFlagsTweaksView: View {", "struct FeatureFlagRow: Identifiable {\n    let id: String\n    let name: String\n    let enabled: Bool\n}\n\nstruct FeatureFlagDomainSection: Identifiable {\n    let id: String\n    let domain: String\n    let flags: [FeatureFlagRow]\n}\n\nstruct FeatureFlagsTweaksView: View {"),
+        ("private var filteredDomains: [(domain: String, flags: [(name: String, enabled: Bool)])] {", "private var filteredDomains: [FeatureFlagDomainSection] {"),
+        ("return (domain, flags.keys.sorted().map { (name: $0, enabled: flags[$0] ?? false) })", "return FeatureFlagDomainSection(id: domain, domain: domain, flags: flags.keys.sorted().map { FeatureFlagRow(id: $0, name: $0, enabled: flags[$0] ?? false) })"),
+        ("return (domain, matches.map { (name: $0, enabled: flags[$0] ?? false) })", "return FeatureFlagDomainSection(id: domain, domain: domain, flags: matches.map { FeatureFlagRow(id: $0, name: $0, enabled: flags[$0] ?? false) })"),
+    ],
+}
+for n, pairs in symbol_fixes.items():
+    fp = target / n
+    txt = fp.read_text(encoding="utf-8")
+    for old, new in pairs:
+        if old not in txt:
+            raise SystemExit("fix_tweaks: symbol anchor not found in " + n + ": " + old[:40])
+        txt = txt.replace(old, new)
+    fp.write_text(txt, encoding="utf-8")
+    print(f"Fixed symbols in {n}")
 
 # 2. Update pbxproj
 pbx = ROOT / "ShenWall.xcodeproj" / "project.pbxproj"
@@ -49,7 +80,7 @@ if "D00000000000000000000001" not in text:
     if old_group not in text:
         raise SystemExit("pbxproj group anchor not found")
     text = text.replace(old_group, "C00000000000000000000013, " + ", ".join(children) + ", );", 1)
-    old_src = "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, );";
+    old_src = "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, );"
     if old_src not in text:
         raise SystemExit("pbxproj sources anchor not found")
     text = text.replace(old_src, "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, " + " ".join(sources) + " );", 1)
