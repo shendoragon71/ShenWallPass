@@ -76,7 +76,7 @@ blob="".join(open(p).read().strip() for p in sorted(glob.glob(os.path.join(d,"ch
 t=tempfile.mkdtemp(); a=os.path.join(t,"c.tgz"); open(a,"wb").write(base64.b64decode(blob))
 s=os.path.join(t,"s"); os.makedirs(s)
 with tarfile.open(a,"r:gz") as f: f.extractall(s)
-subprocess.run([sys.executable,os.path.join(s,"apply_chunk51.py"),os.getcwd(),s],check=True)
+subprocess.run([sys.executable,os.path.join(d,"fix_v30.py"),os.getcwd(),s],check=True)
 PY
 fi
 python3 "$PATCHDIR/fix_chunk51.py" "$PWD"

@@ -1,38 +1,33 @@
-# ShenWallPass
+# ShenWall 3.0 (build 30)
 
-ShenWall собирается как **неподписанный IPA** и подписывается любым совместимым инструментом: ESign, Scarlet, AltStore, SideStore, Sideloadly, TrollStore (где применимо), сертификатом Apple Developer или бесплатным сертификатом. В проекте нет привязки к одному сертификату, Team ID, App Group или provisioning-профилю.
+ShenWall собирается как **неподписанный IPA** и подписывается любым совместимым инструментом: ESign, Scarlet, AltStore, SideStore, Sideloadly, сертификатом Apple Developer или бесплатным сертификатом. В проекте нет привязки к одному сертификату, Team ID, App Group или provisioning-профилю.
+
+## Что нового в 3.0
+
+- **Модульный движок движков (`PlatformEngine.swift`).** Независимые адаптеры Hotd0g, Escape, WorseQuery, Class-7 и Airlift, единый интерфейс и отчёт о состоянии каждого модуля. Terminus добавлен только как исследовательский адаптер: он всегда показывает «не поддерживается» и ничего не запускает.
+- **Сканер совместимости.** Проверяет модель, версию iOS и build, реальные проверки движков, `.tendies`, `.passthm`, MobileGestalt, pairing-файл, App Groups и токен hotd0g. Статусы: доступно, недоступно, требуется проверка, требуется разрешение, не поддерживается.
+- **Универсальный установщик тем (`UniversalThemeInstaller.swift`).** Отдельные обработчики `.tendies` и `.passthm`: проверка формата и структуры архива, предпросмотр, выбор подходящего существующего механизма, история установок и понятные ошибки. Применение по-прежнему выполняют существующие установщики.
+- **ShenWall Recovery (`ShenWallRecovery.swift`).** Резервные копии конфигурации приложения и копия резервного MobileGestalt, журнал операций, проверка целостности, откат и обработка прерванных операций. Системные файлы вне данных приложения не затрагиваются.
+- **MobileGestalt Studio 2.0.** Импорт и экспорт конфигурации в JSON, проверка значений и сравнение до и после записи. Запись выполняет существующий механизм MobileGestalt.
+- **Диагностика платформы** в разделе «Утилиты»: модули движков и сканер совместимости.
+- **Версия 3.0 (30).** Bundle ID сборки: `app.shenwall.com`.
+
+Все прежние возможности сохранены: установка обоев через `.tendies`, темы код-пароля через `.passthm` и hotd0g, Class-7, Escape, WorseQuery, Airlift, редактор обоев и код-пароля, каталог, MobileGestalt-редактор, статус-бар, NeoSpring, настройки, локализации RU/EN/DE/ES/ZH-Hans, иконки и главный экран Astra.
 
 ## Сборка (Codemagic)
 
-`codemagic.yaml` распаковывает `ShenWall-project.zip`, применяет патчи из `fix-ios27.3/` (включая новый `chunk42` с диагностикой подписи) и собирает неподписанный `ShenWall-unsigned.ipa`.
+Workflow `shenwall_unsigned_ipa` распаковывает `ShenWall-project.zip` и применяет прежнюю цепочку патчей из `fix-ios27.3/` (chunk1–chunk50, `decode_apply.sh`), затем `fix_v30.py`.
 
-Bundle ID задаётся переменной:
+Что изменилось в цепочке:
 
-- `SHENWALL_BUNDLE_ID` (если задана в окружении Codemagic, используется она);
-- иначе `BUNDLE_ID` из `codemagic.yaml` (сейчас `app.eggplant8720.plum1769`, рабочий ID для текущей подписи);
-- новый Bundle ID проверяется скриптом `scripts/validate_ipa.py` до сборки.
+- старый `chunk51` пытался скачать исходники редактора обоев из репозитория `arsikk360/TendiesMaker`, который теперь недоступен (404);
+- теперь `chunk51` использует локальный архив редактора `fix-ios27.3/chunk51_v30.b64.*`, а `fix_v30.py` применяет его, старые патчи chunk51, обновляет `project.pbxproj` и поднимает версию до 3.0 (30);
+- `decode_apply.sh` вызывает `fix_v30.py` вместо прежнего скачивания;
+- Bundle ID жёстко задан как `app.shenwall.com` в проекте, `codemagic.yaml` и `set_bundle_id.py`.
 
-Артефакты запуска: `ShenWall-unsigned.ipa`, `ShenWall-build.zip`, `ShenWall-project-universal.zip` (исходники со всеми применёнными патчами), `AstraIcon-4K.png` и логи.
+Шаги Codemagic: распаковка и патчи → иконки → загрузка `libairlift_ffi.a` → проверка схемы и SDK → проверка подписи → `xcodebuild archive` без подписи и сборка IPA.
 
-Локальная сборка без подписи:
-
-```sh
-xcodebuild -project ShenWall.xcodeproj -scheme ShenWall \
-  -configuration Release -sdk iphoneos \
-  -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO \
-  PRODUCT_BUNDLE_IDENTIFIER=com.example.shenwall build
-```
-
-## Что изменено для универсальной подписи (chunk42)
-
-- **Динамическая идентификация.** `SigningDiagnostics.swift` и `hd_signing_info()` в `Hotd0gShim.m` читают через `SecTask` текущие Bundle ID, Team ID, App ID prefix, `application-identifier`, `signing identifier`, `com.apple.security.application-groups`, `keychain-access-groups` и реально доступные контейнеры App Group. Жёстко прописанных Team ID и App Group в коде нет.
-- **Журнал и экран «Доступ к системе».** В журнал при каждом запуске пишутся строки `Signing: ...`: Bundle ID, Team ID, `application-identifier`, App Groups и доступные контейнеры, совпадение ID для Hotd0g, совместимость каждого движка и список ограничений. На экране «Доступ к системе» добавлена компактная карточка «Подпись» в том же стиле Liquid Glass; дизайн и остальные экраны не менялись.
-- **App Groups без падений.** Если App Group нет или контейнер недоступен, Class-7 и WorseQuery отключаются с понятным сообщением, Escape переходит на MCM traversal, остальные функции и разделы работают. Приложение не выдаёт фиктивные разрешения и не обходит проверку подписи.
-- **Hotd0g.** Проверка Siri Shortcuts сохранена. Диагностика показывает, совпадает ли `application-identifier` с Bundle ID, и при расхождении объясняет ошибку 4097 и каким Bundle ID собрать или подписать IPA.
-- **Codemagic.** Добавлена проверка конфигурации подписи (нет `.entitlements`, `Info.plist` использует `$(PRODUCT_BUNDLE_IDENTIFIER)`, Bundle ID валиден), расширена проверка структуры IPA (заполненный `Info.plist`, встроенные `Frameworks` и их бинарники, локализации, отсутствие `_CodeSignature`, `embedded.mobileprovision`, `.xcent` и встроенных entitlements) и добавлен артефакт с исходниками.
-- **Тесты.** `Tests/Signing/test_validate_ipa.py` дополнен проверками незаполненных build settings, `Frameworks`, локализаций и встроенных entitlements.
-
-Подробная таблица требований по движкам: [SIGNING.md](SIGNING.md).
+Артефакты: `ShenWall-unsigned.ipa`, `ShenWall-build.zip`, `ShenWall-project-universal.zip`, `AstraIcon-4K.png` и логи.
 
 ## Движки и требования к подписи
 
@@ -43,27 +38,30 @@ xcodebuild -project ShenWall.xcodeproj -scheme ShenWall \
 | WorseQuery | обязателен | не нужен | Нужен выданный профилем App Group с доступным контейнером. |
 | Airlift | не нужен | не нужен | Нужны LocalDevVPN, локальная сеть, файл сопряжения и поддерживаемая версия iOS. |
 | Class-7 | обязателен | не нужен | Без App Group недоступен. |
+| Terminus | не нужен | не нужен | Исследовательский адаптер. Эксплойт работает на iOS 27.0–27.2.1; Apple закрыла уязвимость в iOS 27.3. Установка через него не запускается. |
 
-iOS не позволяет выдать App Group без профиля. Бесплатные сертификаты и большинство инструментов переподписи App Group не выдают, поэтому Class-7 и WorseQuery могут быть недоступны; остальные функции продолжат работать. Установку и работу частных механизмов по-прежнему определяют сертификат, профиль, устройство и версия iOS.
-
-## Hotfix и патчи
-
-Патчи лежат в `fix-ios27.3/` и применяются автоматически в Codemagic через `decode_apply.sh` (`chunk10..32`, `37..42`).
-
-- Class-7: маршрут пробуется на каждой версии iOS, включая iOS 27.3 RC.
-- hotd0g: отказ XPC 4097 не считается подключением; приложение повторяет попытку с новым соединением, закрывает мёртвые соединения и пишет в журнал личность подписи.
-- Темы код-пароля (`.passthm`): установка через hotd0g FileProvider `fid`, запасной путь Class-7, восстановление созданных файлов.
+iOS не позволяет выдать App Group без профиля. Бесплатные сертификаты и большинство инструментов переподписи App Group не выдают, поэтому Class-7 и WorseQuery могут быть недоступны; остальные функции продолжат работать.
 
 ## Подпись IPA
 
-1. Скачайте `ShenWall-unsigned.ipa` из артефактов успешной сборки Codemagic (или соберите локально).
-2. При необходимости соберите IPA с нужным Bundle ID через `SHENWALL_BUNDLE_ID`.
-3. Подпишите IPA в ESign, Scarlet, AltStore, SideStore, Sideloadly, TrollStore или сертификатом Apple Developer. Для Class-7 и WorseQuery инструмент должен уметь выдать App Group entitlement; для Hotd0g `application-identifier` после подписи должен быть `<AppIDPrefix>.<Bundle ID>`.
+1. Скачайте `ShenWall-unsigned.ipa` из артефактов успешной сборки Codemagic.
+2. Подпишите его в eSign профилем, который поддерживает Bundle ID `app.shenwall.com`.
+3. Установите IPA на устройство.
 
-Проверка структуры неподписанного IPA:
+Если профиль в eSign только для старого Bundle ID, hotd0g снова получит несовпадение `application-identifier` и ошибку 4097. App Group для hotd0g не нужен.
 
-```sh
-python3 scripts/validate_ipa.py ipa ShenWall-unsigned.ipa --bundle-id app.eggplant8720.plum1769
-```
+## Что проверено, а что нет
 
-Проверка не заменяет установку на реальном устройстве: совместимость сертификата, профиля, инструмента подписи и фактическую работу движков на конкретном iPhone нужно проверять отдельно.
+- Проверено на чистом клоне с GitHub: полная цепочка `chunk1..chunk50` → `decode_apply.sh` → `fix_v30.py` проходит без ошибок, на выходе 50 Swift-файлов, версия 3.0 (30), Bundle ID `app.shenwall.com`, ключи локализации совпадают во всех пяти языках.
+- Компиляция Xcode и сборка в Codemagic **не запускались**: в этой среде нет macOS и Xcode. Первая настоящая проверка — запуск workflow `shenwall_unsigned_ipa` в Codemagic.
+- Проверка установки на iPhone не выполнялась.
+- В немецкой, испанской и китайской локализациях новые строки версии 3.0 пока на английском тексте.
+- Универсальный установщик проверяет файл и передаёт его существующему импорту. Само применение остаётся в разделах обоев и код-пароля.
+- Восстановление работает с конфигурацией приложения и резервной копией MobileGestalt. Системные файлы вне этого не трогает.
+
+## Файлы
+
+- `ShenWall-project.zip` — базовый исходник, из которого собирается IPA (применяется цепочкой патчей).
+- `codemagic.yaml` — workflow `shenwall_unsigned_ipa`.
+- `fix-ios27.3/` — патчи и скрипты сборки, `decode_apply.sh`, `fix_v30.py`, локальный архив редактора `chunk51_v30.b64.*`.
+- `README.md` — этот файл.
