@@ -1,0 +1,28 @@
+name: Apply tweak ru
+on:
+  push:
+    paths:
+      - '.github/workflows/tweak-ru.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch and commit
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/t.zip https://envs.sh/mXpLNu2k.zip
+          echo "0c53da1380d350c2dd9aea1e0bd8ed4770670b8447f4d8eb1dbd9a54c55e9bce  /tmp/t.zip" | sha256sum -c -
+          unzip -o /tmp/t.zip -d .
+          git config user.name shendoragon
+          git config user.email mainmaks2000@gmail.com
+          git add fix-ios27.3/fix_tweaks.py fix-ios27.3/chunk52.b64.00 fix-ios27.3/chunk52.b64.01
+          git commit -m "Твики: русский интерфейс, вкладка «Твики» и дизайн в стиле студии"
+          git push
+          git rm .github/workflows/tweak-ru.yml
+          git commit -m "Remove temporary workflow"
+          git push
