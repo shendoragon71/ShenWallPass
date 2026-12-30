@@ -16,6 +16,15 @@ for p in sorted(src_dir.glob("*.swift")):
         continue
     (target / p.name).write_bytes(p.read_bytes())
     names.append(p.name)
+# Strip stray shell/heredoc tail that broke Swift compilation
+for n in names:
+    fp = target / n
+    txt = fp.read_text(encoding="utf-8", errors="ignore")
+    idx = txt.find("\nPY\n")
+    if idx != -1:
+        fixed = txt[:idx].rstrip() + "\n"
+        fp.write_text(fixed, encoding="utf-8")
+        print(f"Cleaned {n}")
 print(f"Copied {len(names)} tweak files")
 
 # 2. Update pbxproj
@@ -40,10 +49,10 @@ if "D00000000000000000000001" not in text:
     if old_group not in text:
         raise SystemExit("pbxproj group anchor not found")
     text = text.replace(old_group, "C00000000000000000000013, " + ", ".join(children) + ", );", 1)
-    old_src = "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, );"
+    old_src = "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, );";
     if old_src not in text:
         raise SystemExit("pbxproj sources anchor not found")
-    text = text.replace(old_src, "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, " + " ".join(sources) + " );", 1)
+    text = text.replace(old_src, "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, " + " ".join(sources) + " )", 1)
     pbx.write_text(text, encoding="utf-8")
     print("Updated pbxproj")
 
