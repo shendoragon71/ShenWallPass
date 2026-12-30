@@ -41,6 +41,10 @@ symbol_fixes = {
         ("private var results: [(group: String, tweaks: [TweakEntry])] {", "private var results: [TweakGroupResult] {"),
         ("return hits.isEmpty ? nil : (group, hits)", "return hits.isEmpty ? nil : TweakGroupResult(id: group, group: group, tweaks: hits)"),
     ],
+    "LiquidGlassTweaksView.swift": [
+        ("gpKeyBinding(\"SolariumAllowHDR\", default: true, enable: false)", "gpKeyBinding(\"SolariumAllowHDR\", defaultValue: true, enable: false)"),
+        ("private func gpKeyBinding(_ key: String, default def: Any? = false, enable: Any? = true) -> Binding<Bool> {", "private func gpKeyBinding(_ key: String, defaultValue def: Any? = false, enable: Any? = true) -> Binding<Bool> {"),
+    ],
     "FeatureFlagsTweaksView.swift": [
         ("struct FeatureFlagsTweaksView: View {", "struct FeatureFlagRow: Identifiable {\n    let id: String\n    let name: String\n    let enabled: Bool\n}\n\nstruct FeatureFlagDomainSection: Identifiable {\n    let id: String\n    let domain: String\n    let flags: [FeatureFlagRow]\n}\n\nstruct FeatureFlagsTweaksView: View {"),
         ("private var filteredDomains: [(domain: String, flags: [(name: String, enabled: Bool)])] {", "private var filteredDomains: [FeatureFlagDomainSection] {"),
@@ -80,7 +84,7 @@ if "D00000000000000000000001" not in text:
     if old_group not in text:
         raise SystemExit("pbxproj group anchor not found")
     text = text.replace(old_group, "C00000000000000000000013, " + ", ".join(children) + ", );", 1)
-    old_src = "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, );"
+    old_src = "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, );";
     if old_src not in text:
         raise SystemExit("pbxproj sources anchor not found")
     text = text.replace(old_src, "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, " + " ".join(sources) + " );", 1)
