@@ -52,7 +52,7 @@ if "D00000000000000000000001" not in text:
     old_src = "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, );";
     if old_src not in text:
         raise SystemExit("pbxproj sources anchor not found")
-    text = text.replace(old_src, "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, " + " ".join(sources) + " )", 1)
+    text = text.replace(old_src, "C00000000000000000000003 /* ShenWallRecovery.swift in Sources */, " + " ".join(sources) + " );", 1)
     pbx.write_text(text, encoding="utf-8")
     print("Updated pbxproj")
 
