@@ -36,16 +36,19 @@ symbol_fixes = {
         ("PreferenceSliderSpec(", "TweakSliderSpec("),
     ],
     "TweakListView.swift": [
+        (".fontWeight(.semibold)", ".font(.body.weight(.semibold))"),
         ("struct TweakEntrysView: View {", "struct TweakGroupResult: Identifiable {\n    let id: String\n    let group: String\n    let tweaks: [TweakEntry]\n}\n\nstruct TweakListView: View {"),
         ("TweakEntrysModel(catalog: catalog, domains: domains, mgr: mgr)", "TweakEntrysModel(catalog: catalog, domains: domains)"),
         ("private var results: [(group: String, tweaks: [TweakEntry])] {", "private var results: [TweakGroupResult] {"),
         ("return hits.isEmpty ? nil : (group, hits)", "return hits.isEmpty ? nil : TweakGroupResult(id: group, group: group, tweaks: hits)"),
     ],
     "LiquidGlassTweaksView.swift": [
+        ("        NavigationStack {", "        Group {"),
         ("gpKeyBinding(\"SolariumAllowHDR\", default: true, enable: false)", "gpKeyBinding(\"SolariumAllowHDR\", defaultValue: true, enable: false)"),
         ("private func gpKeyBinding(_ key: String, default def: Any? = false, enable: Any? = true) -> Binding<Bool> {", "private func gpKeyBinding(_ key: String, defaultValue def: Any? = false, enable: Any? = true) -> Binding<Bool> {"),
     ],
     "FeatureFlagsTweaksView.swift": [
+        ("        NavigationStack {", "        Group {"),
         ("struct FeatureFlagsTweaksView: View {", "struct FeatureFlagRow: Identifiable {\n    let id: String\n    let name: String\n    let enabled: Bool\n}\n\nstruct FeatureFlagDomainSection: Identifiable {\n    let id: String\n    let domain: String\n    let flags: [FeatureFlagRow]\n}\n\nstruct FeatureFlagsTweaksView: View {"),
         ("private var filteredDomains: [(domain: String, flags: [(name: String, enabled: Bool)])] {", "private var filteredDomains: [FeatureFlagDomainSection] {"),
         ("return (domain, flags.keys.sorted().map { (name: $0, enabled: flags[$0] ?? false) })", "return FeatureFlagDomainSection(id: domain, domain: domain, flags: flags.keys.sorted().map { FeatureFlagRow(id: $0, name: $0, enabled: flags[$0] ?? false) })"),
@@ -61,6 +64,73 @@ for n, pairs in symbol_fixes.items():
         txt = txt.replace(old, new)
     fp.write_text(txt, encoding="utf-8")
     print(f"Fixed symbols in {n}")
+
+# 1c. iOS 15 compatibility for SystemTweaksView (NavigationLink(title) is iOS 16+)
+st_path = target / "SystemTweaksView.swift"
+st = st_path.read_text(encoding="utf-8")
+st_links = [
+    ("System Tweaks", """TweakListView(
+                            catalog: SystemTweaksCatalog.tweaks,
+                            domains: SystemTweaksCatalog.domains,
+                            groupOrder: SystemTweaksCatalog.groups,
+                            navigationTitle: "System Tweaks",
+                            intro: "Curated SpringBoard and system preference switches. Keys may not work on every iOS build; the app reports honestly what stuck.",
+                            respringOnApply: true
+                        )"""),
+    ("Camera Tweaks", """TweakListView(
+                            catalog: CameraTweaksCatalog.tweaks,
+                            domains: CameraTweaksCatalog.domains,
+                            groupOrder: CameraTweaksCatalog.groups,
+                            navigationTitle: "Camera Tweaks",
+                            intro: "Camera preference switches.",
+                            respringOnApply: false
+                        )"""),
+    ("Animation Tweaks", """TweakListView(
+                            catalog: AnimationTweaksCatalog.tweaks,
+                            domains: AnimationTweaksCatalog.domains,
+                            groupOrder: AnimationTweaksCatalog.groups,
+                            navigationTitle: "Animation Tweaks",
+                            intro: "Animation and UI speed preferences, including UIAnimationDragCoefficient.",
+                            respringOnApply: true
+                        )"""),
+    ("Liquid Glass / Safe Solarium", "LiquidGlassTweaksView()"),
+    ("Feature Flags / CornerPocket", "FeatureFlagsTweaksView()"),
+]
+for title, dest in st_links:
+    old = 'NavigationLink("%s") {\n                        %s\n                    }' % (title, dest)
+    new = 'NavigationLink(destination: %s) {\n                        Text("%s")\n                    }' % (dest, title)
+    if old not in st:
+        raise SystemExit("fix_tweaks: SystemTweaksView link anchor not found: " + title)
+    st = st.replace(old, new, 1)
+st_path.write_text(st, encoding="utf-8")
+print("Fixed iOS 15 links in SystemTweaksView.swift")
+
+# 1d. PasscodeThemesCore: resolve() is called from a background queue; remove MainActor isolation
+pt_path = target / "PasscodeThemesCore.swift"
+if pt_path.exists():
+    pt = pt_path.read_text(encoding="utf-8")
+    old = "    private static func resolve(_ value: String, base: URL) -> URL? {"
+    new = "    nonisolated private static func resolve(_ value: String, base: URL) -> URL? {"
+    if old in pt:
+        pt = pt.replace(old, new, 1)
+        pt_path.write_text(pt, encoding="utf-8")
+        print("Fixed actor isolation in PasscodeThemesCore.swift")
+
+# 1e. TweakPreferenceStore: SBFileIO.readOptional throws; add try? where missing
+tp_path = target / "TweakPreferenceStore.swift"
+tp = tp_path.read_text(encoding="utf-8")
+tp_reps = [
+    ("guard let data = SBFileIO.readOptional(path) else { return [:] }",
+     "guard let data = try? SBFileIO.readOptional(path) else { return [:] }"),
+    ("let originalData = exists ? (try? SBFileIO.readOptional(path)) : nil",
+     "let originalData: Data?\n        if exists { originalData = try? SBFileIO.readOptional(path) } else { originalData = nil }"),
+]
+for old, new in tp_reps:
+    if old not in tp:
+        raise SystemExit("fix_tweaks: TweakPreferenceStore anchor not found: " + old[:40])
+    tp = tp.replace(old, new)
+tp_path.write_text(tp, encoding="utf-8")
+print("Fixed throwing SBFileIO calls in TweakPreferenceStore.swift")
 
 # 2. Update pbxproj
 pbx = ROOT / "ShenWall.xcodeproj" / "project.pbxproj"
