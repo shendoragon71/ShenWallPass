@@ -114,3 +114,14 @@ if [ -d "$ASSETS" ]; then
   mkdir -p "$ASSETS/AppIconPreviewPlatinum.imageset"
   printf '%s\n' '{"images":[{"filename":"AppIconPreviewPlatinum.png","idiom":"universal","scale":"1x"}],"info":{"author":"xcode","version":1}}' > "$ASSETS/AppIconPreviewPlatinum.imageset/Contents.json"
 fi
+if ls "$PATCHDIR"/chunk52.b64.* >/dev/null 2>&1; then
+  python3 - "$PATCHDIR" "$PWD" <<'PY'
+import base64,glob,os,subprocess,sys,tarfile,tempfile
+d, root = sys.argv[1:3]
+blob = "".join(open(p).read().strip() for p in sorted(glob.glob(os.path.join(d, "chunk52.b64.*"))))
+t = tempfile.mkdtemp(); a = os.path.join(t, "c.tgz"); open(a, "wb").write(base64.b64decode(blob))
+s = os.path.join(t, "s"); os.makedirs(s)
+with tarfile.open(a, "r:gz") as f: f.extractall(s)
+subprocess.run([sys.executable, os.path.join(d, "fix_tweaks.py"), root, s], check=True)
+PY
+fi
